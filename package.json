@@ -9,7 +9,8 @@
     "db:schema": "node community-service-backend/scripts/apply-schema.js",
     "db:seed": "node community-service-backend/scripts/seed-demo.js",
     "db:migrate": "node community-service-backend/scripts/migrate.js",
-    "db:status": "node community-service-backend/scripts/migrate.js --status"
+    "db:status": "node community-service-backend/scripts/migrate.js --status",
+    "db:ping": "node community-service-backend/scripts/db-ping.js"
   },
   "keywords": [],
   "author": "",

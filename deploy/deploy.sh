@@ -4,7 +4,8 @@
 #   bash deploy/deploy.sh
 #
 # Steps: pull latest code -> install backend packages -> apply database
-# migrations -> build the frontend -> copy it into ~/public_html -> restart the backend.
+# migrations -> build the frontend -> copy it into ~/public_html -> restart the backend
+# -> make sure the daily database keep-alive cron job is installed.
 #
 # One-time setup (see the deployment guide) must be done first:
 #   - community-service-backend/.env                     (DATABASE_URL, JWT_SECRET, PORT, CORS_ORIGIN)
@@ -58,5 +59,17 @@ cp -r community-service-frontend/build/. "$TARGET/"
 
 echo "==> Restarting backend"
 bash deploy/start-backend.sh
+
+# Daily keep-alive so the free Supabase database is never paused for inactivity
+# (see deploy/keep-alive.sh). Only adds the entry if it is not there yet, and
+# leaves every other crontab line (e.g. the @reboot backend start) untouched.
+echo "==> Checking daily keep-alive job"
+KEEPALIVE_CMD="bash $REPO_DIR/deploy/keep-alive.sh"
+if crontab -l 2>/dev/null | grep -Fq "$KEEPALIVE_CMD"; then
+  echo "Keep-alive job already installed."
+else
+  (crontab -l 2>/dev/null; echo "15 6 * * * $KEEPALIVE_CMD") | crontab -
+  echo "Keep-alive job installed (daily at 6:15 AM). Check with: crontab -l"
+fi
 
 echo "==> Done"
