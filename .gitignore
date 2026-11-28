@@ -8,6 +8,8 @@ community-service-backend/ssl/
 # Server runtime files (created by deploy/ scripts)
 backend.log
 backend.pid
+keepalive.log
+keepalive.log.tmp
 
 # Personal academic work and working copies (kept in OneDrive, not in the repo)
 documentation/Community_Service_Hub_Senior_Project_Paper.*
