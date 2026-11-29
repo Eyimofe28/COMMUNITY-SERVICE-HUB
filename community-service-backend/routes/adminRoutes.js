@@ -40,6 +40,9 @@ router.patch("/opportunity/:id/approve", auth, isAdmin, adminController.adminApp
 // Reject an opportunity
 router.patch("/opportunity/:id/reject", auth, isAdmin, adminController.adminRejectOpportunity);
 
+// Cancel any approved opportunity before it starts (reason shown to students)
+router.patch("/opportunity/:id/cancel", auth, isAdmin, adminController.adminCancelOpportunity);
+
 // Assign a (new) approver to an opportunity
 router.patch("/opportunity/:id/assign-approver", auth, isAdmin, adminController.adminAssignApprover);
 

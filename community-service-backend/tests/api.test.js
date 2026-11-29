@@ -487,6 +487,71 @@ describe("Student registration", () => {
         const row = mine.body.opportunities.find((o) => o.Opportunity_ID === openId);
         assert.equal(row.Approval_Status, "Cancelled");
         assert.equal(row.Cancellation_Reason, "Venue closed for repairs.");
+        assert.equal(row.Cancelled_By_Office, false, "cancelled by the faculty member, not the office");
+    });
+});
+
+// =============================================================================
+// Undoing an approval, and admin cancellation
+// =============================================================================
+describe("Approval undo and admin cancel", () => {
+    const soon = () => addDays(todayOnCampus(), 8);
+    const statusOf = async (id) => (await db.query(
+        'SELECT "Approval_Status", "Approver_ID" FROM opportunity WHERE "Opportunity_ID" = $1', [id]
+    )).rows[0];
+
+    test("the approver can undo while nobody has registered; it returns to Pending", async () => {
+        const id = await insertApprovedOpportunity(u.faculty1.userId, u.approver1.userId, soon());
+        const res = await api("PATCH", `/opportunity/${id}/undo-approval`, { token: u.approver1.token });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.deepEqual(await statusOf(id), { Approval_Status: "Pending", Approver_ID: null });
+        const queue = await api("GET", "/opportunity/pending", { token: u.approver1.token });
+        assert.ok(queue.body.pending.some((o) => o.Opportunity_ID === id), "back in the pending queue");
+    });
+
+    test("only the person who approved it can undo it", async () => {
+        const id = await insertApprovedOpportunity(u.faculty1.userId, u.approver1.userId, soon());
+        assert.equal((await api("PATCH", `/opportunity/${id}/undo-approval`, { token: u.admin.token })).status, 403);
+        assert.equal((await api("PATCH", `/opportunity/${id}/undo-approval`, { token: u.faculty1.token })).status, 403);
+        assert.equal((await api("PATCH", `/opportunity/${id}/undo-approval`, { token: u.student1.token })).status, 403);
+        assert.equal((await statusOf(id)).Approval_Status, "Approved");
+    });
+
+    test("undo is refused once a student has registered, or after the start", async () => {
+        const withStudent = await insertApprovedOpportunity(u.faculty1.userId, u.approver1.userId, soon());
+        await registerDirect(u.student2.userId, withStudent);
+        const r1 = await api("PATCH", `/opportunity/${withStudent}/undo-approval`, { token: u.approver1.token });
+        assert.equal(r1.status, 409);
+        assert.match(r1.body.message, /administrator can cancel/i);
+
+        const started = await insertApprovedOpportunity(u.faculty1.userId, u.approver1.userId, addDays(todayOnCampus(), -1));
+        assert.equal((await api("PATCH", `/opportunity/${started}/undo-approval`, { token: u.approver1.token })).status, 400);
+    });
+
+    test("an admin cancels any approved opportunity with a reason; students see the office cancelled it", async () => {
+        const id = await insertApprovedOpportunity(u.faculty2.userId, u.approver1.userId, soon(), { title: "Office Cancel Test" });
+        await registerDirect(u.student1.userId, id);
+
+        assert.equal((await api("PATCH", `/admin/opportunity/${id}/cancel`, { token: u.admin.token, body: { reason: "" } })).status, 400);
+        assert.equal((await api("PATCH", `/admin/opportunity/${id}/cancel`, { token: u.approver1.token, body: { reason: "Not allowed" } })).status, 403);
+
+        const res = await api("PATCH", `/admin/opportunity/${id}/cancel`, { token: u.admin.token, body: { reason: "Not a service activity." } });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+
+        const student = (await api("GET", "/opportunity/my-registrations", { token: u.student1.token })).body.opportunities.find((o) => o.Opportunity_ID === id);
+        assert.equal(student.Approval_Status, "Cancelled");
+        assert.equal(student.Cancellation_Reason, "Not a service activity.");
+        assert.equal(student.Cancelled_By_Office, true);
+
+        const faculty = (await api("GET", "/opportunity/my-submissions", { token: u.faculty2.token })).body.submissions.find((o) => o.Opportunity_ID === id);
+        assert.equal(faculty.Cancelled_By_Office, true);
+
+        assert.equal((await api("PATCH", `/admin/opportunity/${id}/cancel`, { token: u.admin.token, body: { reason: "Again" } })).status, 400, "already cancelled");
+    });
+
+    test("admins cannot cancel an opportunity that has started", async () => {
+        const id = await insertApprovedOpportunity(u.faculty1.userId, u.approver1.userId, addDays(todayOnCampus(), -1));
+        assert.equal((await api("PATCH", `/admin/opportunity/${id}/cancel`, { token: u.admin.token, body: { reason: "Too late" } })).status, 400);
     });
 });
 

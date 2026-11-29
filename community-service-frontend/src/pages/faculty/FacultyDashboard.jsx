@@ -337,7 +337,8 @@ export default function FacultyDashboard() {
               {/* Cancellation reason (only on cancelled opportunities) */}
               {opp.Approval_Status === "Cancelled" && opp.Cancellation_Reason && (
                 <Typography variant="body2" sx={{ color: "#374151", mt: 1 }}>
-                  <strong>Cancelled:</strong> {opp.Cancellation_Reason}
+                  <strong>{opp.Cancelled_By_Office ? "Cancelled by the Community Service office:" : "Cancelled:"}</strong>{" "}
+                  {opp.Cancellation_Reason}
                 </Typography>
               )}
             </Stack>

@@ -233,7 +233,10 @@ export default function RegisteredOpportunities() {
                       </Button>
                     }
                   >
-                    <strong>Cancelled by {opp.Person_In_Charge || "the faculty member"}.</strong>{" "}
+                    <strong>
+                      Cancelled by{" "}
+                      {opp.Cancelled_By_Office ? "the Community Service office" : opp.Person_In_Charge || "the faculty member"}.
+                    </strong>{" "}
                     {opp.Cancellation_Reason}
                   </Alert>
                 )}

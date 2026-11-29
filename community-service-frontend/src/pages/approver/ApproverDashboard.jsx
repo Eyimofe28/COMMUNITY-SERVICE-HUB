@@ -33,6 +33,9 @@ import { typeLabel } from "../../utils/opportunityTypes";
 export default function ApproverDashboard() {
   const firstName = localStorage.getItem("firstName") || "Approver";
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
+  // Approval being undone (confirmation dialog), and whether the request is running
+  const [undoTarget, setUndoTarget] = useState(null);
+  const [undoing, setUndoing] = useState(false);
   const [selectedOpp, setSelectedOpp] = useState(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [rejected, setRejected] = useState([]);
@@ -116,6 +119,24 @@ export default function ApproverDashboard() {
         loadRejected();
     }
     };
+
+  // Undo a mistaken approval: only while no student has registered and before it
+  // starts (the server checks again). It goes back to the pending queue.
+  const undoApproval = async () => {
+    const opp = undoTarget;
+    setUndoing(true);
+    try {
+      const res = await api.patch(`/opportunity/${opp.Opportunity_ID}/undo-approval`);
+      feedback.success(res.data.message);
+    } catch (err) {
+      feedback.error(getErrorMessage(err, "Failed to undo the approval."));
+    } finally {
+      setUndoing(false);
+      setUndoTarget(null);
+      loadPending();
+      loadApproved();
+    }
+  };
 
   const approve = async (opp) => {
     try {
@@ -373,6 +394,24 @@ export default function ApproverDashboard() {
                     <Divider sx={{ my: 2 }} />
 
                     <Typography>{o.Description}</Typography>
+
+                    {/* Undo: only while nobody has registered and before the start */}
+                    <Box sx={{ mt: 2, display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 2 }}>
+                      {hasStarted(o.Date, o.Start_Time) ? null : (o.Registered_Count ?? 0) === 0 ? (
+                        <Button
+                          variant="outlined"
+                          onClick={() => setUndoTarget(o)}
+                          sx={{ textTransform: "none", fontWeight: 600, borderRadius: "10px" }}
+                        >
+                          Undo approval
+                        </Button>
+                      ) : (
+                        <Typography variant="body2" sx={{ color: "#6B7280" }}>
+                          {o.Registered_Count} student{o.Registered_Count === 1 ? " has" : "s have"} registered, so this
+                          approval can't be undone. An administrator can cancel it if needed.
+                        </Typography>
+                      )}
+                    </Box>
                   </Paper>
                 ))
               )}
@@ -445,6 +484,23 @@ export default function ApproverDashboard() {
             </>
           )}
         </Box>
+
+        {/* UNDO APPROVAL CONFIRMATION */}
+        <Dialog open={Boolean(undoTarget)} onClose={() => !undoing && setUndoTarget(null)} maxWidth="sm" fullWidth>
+          <DialogTitle>Undo this approval?</DialogTitle>
+          <DialogContent>
+            <Typography>
+              "{undoTarget?.Title}" will go back to the pending queue and disappear from students' lists until
+              it is approved again. No students have registered yet, so nobody is affected.
+            </Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setUndoTarget(null)} disabled={undoing}>Keep it approved</Button>
+            <Button variant="contained" onClick={undoApproval} disabled={undoing} sx={{ bgcolor: "#0B3D2E" }}>
+              {undoing ? "Undoing..." : "Undo approval"}
+            </Button>
+          </DialogActions>
+        </Dialog>
 
         {/* REJECTION MODAL */}
         <Dialog open={rejectModalOpen} onClose={() => setRejectModalOpen(false)}>

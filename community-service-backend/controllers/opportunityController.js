@@ -216,6 +216,45 @@ exports.withdrawOpportunity = async (req, res) => {
 };
 
 // -----------------------------------------------------------------------------
+// Cancels an Approved opportunity that has not started. Shared by the faculty
+// member's own Cancel (below) and the admin's Cancel (adminController).
+// opp: { Opportunity_ID, Title, Approval_Status, Date, Start_Time } or null.
+// cancelledBy is recorded (migration 008) so students and the faculty member
+// see whether the office cancelled it. Returns { code, body }.
+// -----------------------------------------------------------------------------
+async function cancelApproved({ opp, reason, cancelledBy }) {
+  if (!opp) {
+    return { code: 404, body: { message: "Opportunity not found." } };
+  }
+  if (opp.Approval_Status !== "Approved") {
+    return { code: 400, body: { message: "Only approved opportunities can be cancelled." } };
+  }
+  if (hasStarted(opp.Date, opp.Start_Time)) {
+    return { code: 400, body: { message: "This opportunity has already started and can no longer be cancelled." } };
+  }
+
+  const result = await db.query(
+    `UPDATE opportunity
+     SET "Approval_Status" = 'Cancelled', "Cancellation_Reason" = $1, "Cancelled_At" = now(), "Cancelled_By" = $3
+     WHERE "Opportunity_ID" = $2 AND "Approval_Status" = 'Approved'`,
+    [reason, opp.Opportunity_ID, cancelledBy]
+  );
+  if (result.rowCount === 0) {
+    return { code: 409, body: { message: "This opportunity was just changed. Reload the page and try again." } };
+  }
+
+  return { code: 200, body: { message: `"${opp.Title}" was cancelled. Registered students will see it as cancelled.` } };
+}
+exports.cancelApproved = cancelApproved;
+
+// Cancellation reason rules (3-500 characters); returns the trimmed reason or null
+function cancellationReason(body) {
+  const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
+  return reason.length >= 3 && reason.length <= 500 ? reason : null;
+}
+exports.cancellationReason = cancellationReason;
+
+// -----------------------------------------------------------------------------
 // PATCH /api/opportunity/:id/cancel  -  cancel an Approved opportunity (F1)
 // Body: { reason } (3-500 characters, shown to registered students)
 // Only before the event starts. Registrations are kept so students see it as
@@ -229,30 +268,14 @@ exports.cancelOpportunity = async (req, res) => {
       return res.status(400).json({ message: "Invalid opportunity." });
     }
 
-    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
-    if (reason.length < 3 || reason.length > 500) {
+    const reason = cancellationReason(req.body);
+    if (!reason) {
       return res.status(400).json({ message: "Please give a reason for cancelling (3-500 characters)." });
     }
 
     const opp = await loadOwnOpportunity(opportunityId, req.user.userId);
-    if (!opp) {
-      return res.status(404).json({ message: "Opportunity not found." });
-    }
-    if (opp.Approval_Status !== "Approved") {
-      return res.status(400).json({ message: "Only approved opportunities can be cancelled." });
-    }
-    if (hasStarted(opp.Date, opp.Start_Time)) {
-      return res.status(400).json({ message: "This opportunity has already started and can no longer be cancelled." });
-    }
-
-    await db.query(
-      `UPDATE opportunity
-       SET "Approval_Status" = 'Cancelled', "Cancellation_Reason" = $1, "Cancelled_At" = now()
-       WHERE "Opportunity_ID" = $2 AND "Approval_Status" = 'Approved'`,
-      [reason, opportunityId]
-    );
-
-    return res.status(200).json({ message: `"${opp.Title}" was cancelled. Registered students will see it as cancelled.` });
+    const { code, body } = await cancelApproved({ opp, reason, cancelledBy: req.user.userId });
+    return res.status(code).json(body);
   } catch (error) {
     console.error("Cancel Opportunity Error:", error);
     return res.status(500).json({ message: "Server error while cancelling the opportunity." });
@@ -408,7 +431,9 @@ exports.listApprovedByApprover = async (req, res) => {
                 "Type",
                 "Person_In_Charge",
                 "Approval_Status",
-                "Approver_ID"
+                "Approver_ID",
+                (SELECT COUNT(*)::int FROM registration r
+                 WHERE r."Opportunity_ID" = opportunity."Opportunity_ID") AS "Registered_Count"
              FROM opportunity
              WHERE "Approval_Status" = 'Approved'
                AND "Approver_ID" = $1
@@ -521,6 +546,7 @@ exports.listMySubmissions = async (req, res) => {
                 "Rejection_Reason",
                 "Capacity",
                 "Cancellation_Reason",
+                ("Cancelled_By" IS NOT NULL AND "Cancelled_By" <> "Faculty_ID") AS "Cancelled_By_Office",
                 (SELECT COUNT(*)::int FROM registration r
                  WHERE r."Opportunity_ID" = opportunity."Opportunity_ID") AS "Registered_Count"
             FROM opportunity
@@ -896,6 +922,7 @@ exports.listMyRegistrations = async (req, res) => {
                 o."Person_In_Charge",
                 o."Approval_Status",
                 o."Cancellation_Reason",
+                (o."Cancelled_By" IS NOT NULL AND o."Cancelled_By" <> o."Faculty_ID") AS "Cancelled_By_Office",
                 r."Registration_Status",
                 a."Attended",
                 a."Hours_Earned"
@@ -917,5 +944,65 @@ exports.listMyRegistrations = async (req, res) => {
     } catch (error) {
         console.error("List My Registrations Error:", error);
         return res.status(500).json({ message: "Server error while retrieving your registrations." });
+    }
+};
+
+// -----------------------------------------------------------------------------
+// PATCH /api/opportunity/:id/undo-approval  -  take back a mistaken approval
+// Only the approver (or admin) who approved it, only while NO student has
+// registered and before it starts. It goes back to Pending with no approver, so
+// it returns to the review queue. Locks the row so a student registering at the
+// same moment either registers first (undo refused) or sees it as no longer
+// approved (registration refused) - never both.
+// -----------------------------------------------------------------------------
+exports.undoApproval = async (req, res) => {
+    const opportunityId = parseId(req.params.id);
+    if (!opportunityId) {
+        return res.status(400).json({ message: "Invalid opportunity." });
+    }
+
+    const client = await db.connect();
+    try {
+        await client.query("BEGIN");
+        const { rows } = await client.query(
+            `SELECT "Title", "Approval_Status", "Approver_ID", "Date", "Start_Time"
+             FROM opportunity WHERE "Opportunity_ID" = $1 FOR UPDATE`,
+            [opportunityId]
+        );
+        const opp = rows[0];
+
+        let problem = null;
+        if (!opp) problem = [404, "Opportunity not found."];
+        else if (opp.Approval_Status !== "Approved") problem = [400, "Only approved opportunities can be undone."];
+        else if (opp.Approver_ID !== req.user.userId) problem = [403, "Only the person who approved it can undo the approval."];
+        else if (hasStarted(opp.Date, opp.Start_Time)) problem = [400, "This opportunity has already started, so the approval can no longer be undone."];
+        else {
+            const { rows: count } = await client.query(
+                'SELECT COUNT(*)::int AS n FROM registration WHERE "Opportunity_ID" = $1',
+                [opportunityId]
+            );
+            if (count[0].n > 0) {
+                problem = [409, "Students have already registered, so the approval can no longer be undone. An administrator can cancel it instead."];
+            }
+        }
+
+        if (problem) {
+            await client.query("ROLLBACK");
+            return res.status(problem[0]).json({ message: problem[1] });
+        }
+
+        await client.query(
+            `UPDATE opportunity SET "Approval_Status" = 'Pending', "Approver_ID" = NULL
+             WHERE "Opportunity_ID" = $1`,
+            [opportunityId]
+        );
+        await client.query("COMMIT");
+        return res.status(200).json({ message: `Approval undone. "${opp.Title}" is back in the pending queue.` });
+    } catch (error) {
+        await client.query("ROLLBACK").catch(() => {});
+        console.error("Undo Approval Error:", error);
+        return res.status(500).json({ message: "Server error while undoing the approval." });
+    } finally {
+        client.release();
     }
 };

@@ -53,8 +53,9 @@ const STUDENT = [
     q: "Can I unregister?",
     a: (
       <P>
-        Yes, from Registered Opportunities, any time before the opportunity starts. If the faculty member
-        cancels it, it shows as cancelled with their reason, and you can remove it whenever you like.
+        Yes, from Registered Opportunities, any time before the opportunity starts. If the faculty member or
+        the Community Service office cancels it, it shows as cancelled with the reason, and you can remove it
+        whenever you like.
       </P>
     ),
   },
