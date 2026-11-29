@@ -245,26 +245,21 @@ export default function FacultyAttendance() {
           gap: 3,
         }}
       >
-        {/* LEFT: Opportunity list (same look as the Announcements page) */}
+        {/* LEFT: Opportunity list */}
         <Paper
           elevation={0}
           sx={{
-            width: 330,
-            flexShrink: 0,
+            width: "30%",
             borderRadius: "20px",
-            px: 2,
-            pt: 2,
-            bgcolor: "#F0F9F5",
+            p: 2.5,
+            bgcolor: "#F9FAFB",
             display: "flex",
             flexDirection: "column",
-            overflowY: "auto",
           }}
         >
-          <Typography variant="h6" sx={{ fontWeight: 700, mb: 1.5 }}>
-            Your Opportunities
-          </Typography>
+          <Typography sx={{ fontWeight: 700, mb: 2 }}>Your Opportunities</Typography>
 
-          <Box sx={{ mb: 2 }}>
+          <Box sx={{ mb: 1.5 }}>
             <SearchField value={search} onChange={setSearch} placeholder="Search opportunities" width="100%" />
           </Box>
 
