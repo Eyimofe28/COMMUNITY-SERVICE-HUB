@@ -16,10 +16,9 @@ import { Box, Paper, IconButton } from "@mui/material";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 
 // White panel in "white on the left" coordinates, then flipped horizontally:
-// after the flip the white starts 48% across at the top, bulges left to ~39.5%,
-// and ends 44% across at the bottom - clear of the frosted side column (34%)
-// and its text, while the form column (right 50%) stays on white.
-const DESKTOP_PATH = "M0 0 L52 0 C57 0 59 12 59 24 C60 42 60.5 54 59.5 66 C58.5 80 57 90 56 100 L0 100 Z";
+// after the flip the white starts 48% across at the top, bulges left to ~36%,
+// and ends 42% across at the bottom - the form column (right 50%) stays on white.
+const DESKTOP_PATH = "M0 0 L52 0 C58 0 60 12 61 24 C63 42 64.5 54 63.5 66 C62.5 80 59 90 58 100 L0 100 Z";
 
 export default function AuthCard({ side, children, onBack, minHeight = 520 }) {
   return (
@@ -84,7 +83,6 @@ export default function AuthCard({ side, children, onBack, minHeight = 520 }) {
           position: "relative",
           zIndex: 1,
           width: { xs: "100%", md: "34%" },
-          boxSizing: "border-box", // padding inside the 34%, so text never reaches the curve
           display: "flex",
           flexDirection: "column",
           justifyContent: "center",
@@ -116,7 +114,6 @@ export default function AuthCard({ side, children, onBack, minHeight = 520 }) {
           position: "relative",
           zIndex: 1,
           width: { xs: "100%", md: "50%" },
-          boxSizing: "border-box",
           ml: { md: "auto" },
           bgcolor: { xs: "#fff", md: "transparent" },
           display: "flex",
