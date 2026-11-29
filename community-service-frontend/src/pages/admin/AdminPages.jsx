@@ -21,16 +21,16 @@ export function AdminAccounts() {
 
 export function AdminUsers() {
   return (
-    <AdminLayout active="users" title="Users" subtitle="Approvers, transfer students and everyone with an account">
-      <UsersCard />
+    <AdminLayout fill active="users" title="Users" subtitle="Approvers, transfer students and everyone with an account">
+      <UsersCard fill />
     </AdminLayout>
   );
 }
 
 export function AdminOpportunities() {
   return (
-    <AdminLayout active="opportunities" title="Opportunities" subtitle="Every opportunity: review pending ones, cancel approved ones">
-      <OpportunitiesOverviewCard />
+    <AdminLayout fill active="opportunities" title="Opportunities" subtitle="Every opportunity: review pending ones, cancel approved ones">
+      <OpportunitiesOverviewCard fill />
     </AdminLayout>
   );
 }

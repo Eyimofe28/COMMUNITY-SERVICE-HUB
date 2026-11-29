@@ -354,21 +354,38 @@ function NeedsAttention() {
       ) : !items ? (
         <CircularProgress size={22} />
       ) : (
-        items.map((it) => (
-          <ButtonBase
-            key={it.label}
-            onClick={() => navigate(it.route)}
-            sx={{ width: "100%", justifyContent: "space-between", py: 1.1, px: 1, borderRadius: "10px", "&:hover": { bgcolor: "#F3F8F6" } }}
-          >
-            <Typography variant="body2" sx={{ color: CHART.inkSecondary, textAlign: "left" }}>
-              {it.label}
-            </Typography>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-              <Typography sx={{ fontWeight: 800, color: it.count > 0 ? "#92400E" : CHART.inkMuted }}>{it.count}</Typography>
-              <ChevronRightRoundedIcon fontSize="small" sx={{ color: CHART.inkMuted }} />
-            </Box>
-          </ButtonBase>
-        ))
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(4, 1fr)" }, gap: 1.5 }}>
+          {items.map((it) => (
+            <ButtonBase
+              key={it.label}
+              onClick={() => navigate(it.route)}
+              aria-label={`${it.count} ${it.label}`}
+              sx={{
+                flexDirection: "column",
+                alignItems: "flex-start",
+                textAlign: "left",
+                gap: 0.5,
+                p: 2,
+                borderRadius: "14px",
+                bgcolor: it.count > 0 ? "#FFFBEB" : "#F3F8F6",
+                border: "1px solid",
+                borderColor: it.count > 0 ? "#FDE68A" : "transparent",
+                transition: "transform 0.15s ease",
+                "&:hover": { transform: "translateY(-2px)" },
+                "&:focus-visible": { outline: "2px solid #A7F3D0" },
+                "@media (prefers-reduced-motion: reduce)": { transition: "none", "&:hover": { transform: "none" } },
+              }}
+            >
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
+                <Typography sx={{ fontSize: 26, fontWeight: 800, color: it.count > 0 ? "#92400E" : CHART.inkMuted }}>{it.count}</Typography>
+                <ChevronRightRoundedIcon fontSize="small" sx={{ color: CHART.inkMuted }} />
+              </Box>
+              <Typography variant="body2" sx={{ color: CHART.inkSecondary }}>
+                {it.label}
+              </Typography>
+            </ButtonBase>
+          ))}
+        </Box>
       )}
     </Paper>
   );
@@ -502,13 +519,13 @@ export default function AdminStatistics() {
             </ChartCard>
           </Box>
 
-          {/* R4 table + R5 engagement + needs attention */}
+          {/* R4 table + needs attention (left) | R5 engagement (right) */}
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "2fr 1fr" }, gap: 3, alignItems: "start" }}>
-            <OpportunityTable rows={data.opportunities} periodKey={data.period.key} />
-            <Box sx={{ display: "grid", gap: 3 }}>
-              <EngagementCard engagement={data.engagement} periodLabelText={data.period.label} />
+            <Box sx={{ display: "grid", gap: 3, minWidth: 0 }}>
+              <OpportunityTable rows={data.opportunities} periodKey={data.period.key} />
               <NeedsAttention />
             </Box>
+            <EngagementCard engagement={data.engagement} periodLabelText={data.period.label} />
           </Box>
         </Box>
       )}

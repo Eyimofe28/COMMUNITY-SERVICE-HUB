@@ -55,7 +55,8 @@ const roleChip = (u) => {
 // Chip colour for an account status other than approved
 const STATUS_COLORS = { pending: "#FEF9C3", declined: "#FEE2E2" };
 
-export default function UsersCard() {
+// fill: stretch to the space the admin page gives it; only the list scrolls
+export default function UsersCard({ fill = false }) {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   // Index into FILTERS
@@ -124,7 +125,7 @@ export default function UsersCard() {
   }, [users, filter, search]);
 
   return (
-    <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", mb: 3 }}>
+    <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", mb: fill ? 0 : 3, boxShadow: "0 1px 2px rgba(11,61,46,0.06)", ...(fill && { flex: { md: 1 }, minHeight: { md: 0 }, display: "flex", flexDirection: "column" }) }}>
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2 }}>
         <Box>
           <Typography variant="h6" sx={{ fontWeight: 700 }}>
@@ -174,7 +175,11 @@ export default function UsersCard() {
           No users match.
         </Typography>
       ) : (
-        <Stack divider={<Divider />} spacing={1.5} sx={{ mt: 2, maxHeight: 420, overflowY: "auto", pr: 1 }}>
+        <Stack
+          divider={<Divider />}
+          spacing={1.5}
+          sx={{ mt: 2, overflowY: "auto", overflowX: "hidden", pr: 2, ...(fill ? { flex: { md: 1 }, minHeight: { md: 0 } } : { maxHeight: 420 }) }}
+        >
           {visible.map((u) => {
             const chip = roleChip(u);
             const isFacultyMember = u.Role === "faculty";

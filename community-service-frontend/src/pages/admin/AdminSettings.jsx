@@ -129,13 +129,15 @@ export default function AdminSettings() {
       title="Settings"
       subtitle="Office contact, hours requirement and admin access"
     >
-      <OfficeContactCard />
-      {/* Standard / transfer service hours requirement (migration 009) */}
-      <RequiredHoursCard />
+      {/* Row 1: office contact | service hours requirement (migration 009) */}
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 3, mb: 3, alignItems: "stretch", "& > .MuiPaper-root": { mb: 0, boxShadow: "0 1px 2px rgba(11,61,46,0.06)" } }}>
+        <OfficeContactCard />
+        <RequiredHoursCard />
+      </Box>
 
-      <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap", alignItems: "flex-start" }}>
-        {/* LEFT COLUMN: admin list + handoff steps */}
-        <Stack spacing={3} sx={{ flex: "1 1 420px" }}>
+      {/* Row 2: current admins + handoff steps | add an admin */}
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 3, mb: 3, alignItems: "start" }}>
+        <Stack spacing={3}>
           <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", boxShadow: "0 1px 2px rgba(11,61,46,0.06)" }}>
             <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
               Current Admins
@@ -200,8 +202,7 @@ export default function AdminSettings() {
           </Paper>
         </Stack>
 
-        {/* RIGHT COLUMN: add admin + change password */}
-        <Stack spacing={3} sx={{ flex: "1 1 420px" }}>
+        <Stack spacing={3}>
           <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", boxShadow: "0 1px 2px rgba(11,61,46,0.06)" }}>
             <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
               Add an Admin
@@ -266,10 +267,11 @@ export default function AdminSettings() {
             </Stack>
           </Paper>
 
-          {/* Shared with the Settings page (components/ChangePasswordCard.jsx) */}
-          <ChangePasswordCard title="Change My Password" />
         </Stack>
       </Box>
+
+      {/* Row 3: change my password, full width (fields | rules + button) */}
+      <ChangePasswordCard title="Change My Password" wide />
 
       {/* REMOVE CONFIRMATION */}
       <Dialog open={!!removeTarget} onClose={() => setRemoveTarget(null)}>

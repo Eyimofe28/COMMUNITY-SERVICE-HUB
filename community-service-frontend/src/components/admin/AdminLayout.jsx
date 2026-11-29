@@ -10,7 +10,12 @@
 //     ...cards...
 //   </AdminLayout>
 //
-// Below 900px wide the sidebar becomes a row of icons along the top.
+// Desktop: the frame is exactly the window's height - the sidebar and header
+// stay put and only the page content scrolls (no outer page scrollbar). With
+// fill, the content area is a column and a card can fill it, scrolling only its
+// own list (Users, Opportunities).
+// Below 900px wide the sidebar becomes a row of icons along the top and the
+// page scrolls normally.
 // =============================================================================
 
 import { useNavigate } from "react-router-dom";
@@ -73,13 +78,15 @@ function NavItem({ label, Icon, active, onClick }) {
   );
 }
 
-export default function AdminLayout({ active, title, subtitle, actions, children }) {
+export default function AdminLayout({ active, title, subtitle, actions, children, fill = false }) {
   const navigate = useNavigate();
 
   return (
     <Box
       sx={{
         minHeight: "100vh",
+        height: { md: "100vh" },
+        overflow: { md: "hidden" },
         bgcolor: "#E4EFEA",
         display: "flex",
         flexDirection: { xs: "column", md: "row" },
@@ -102,9 +109,7 @@ export default function AdminLayout({ active, title, subtitle, actions, children
           flexDirection: { xs: "row", md: "column" },
           alignItems: { xs: "center", md: "stretch" },
           gap: 1,
-          position: { md: "sticky" },
-          top: { md: 24 },
-          height: { md: "calc(100vh - 48px)" },
+          height: { md: "100%" },
           boxSizing: "border-box",
         }}
       >
@@ -130,7 +135,7 @@ export default function AdminLayout({ active, title, subtitle, actions, children
       </Box>
 
       {/* ---- PAGE ---- */}
-      <Box component="main" sx={{ flex: 1, minWidth: 0 }}>
+      <Box component="main" sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", minHeight: { md: 0 } }}>
         <Box
           sx={{
             bgcolor: "#fff",
@@ -144,6 +149,7 @@ export default function AdminLayout({ active, title, subtitle, actions, children
             gap: 2,
             flexWrap: "wrap",
             boxShadow: "0 1px 2px rgba(11,61,46,0.06)",
+            flexShrink: 0,
           }}
         >
           <Box>
@@ -159,7 +165,20 @@ export default function AdminLayout({ active, title, subtitle, actions, children
           {actions}
         </Box>
 
-        {children}
+        {/* Content: scrolls inside the frame (or fills it, for one-card pages) */}
+        <Box
+          sx={{
+            flex: { md: 1 },
+            minHeight: { md: 0 },
+            overflowY: { md: fill ? "hidden" : "auto" },
+            overflowX: "hidden",
+            display: fill ? "flex" : "block",
+            flexDirection: "column",
+            pr: { md: fill ? 0 : 0.5 },
+          }}
+        >
+          {children}
+        </Box>
       </Box>
     </Box>
   );
