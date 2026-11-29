@@ -1,14 +1,10 @@
 // =============================================================================
-// Admin Dashboard - /admin/dashboard (admins only)
+// Admin Settings - /admin/settings (admins only)
 // -----------------------------------------------------------------------------
-// Three tabs:
-//   Accounts       - account approval switches + pending/declined accounts
-//                    (AccountApprovalCard) and the Users list with the
-//                    Approver switch (UsersCard)
-//   Opportunities  - every opportunity; approve/reject pending ones
-//                    (OpportunitiesOverviewCard)
-//   Admins & Settings - office contact (OfficeContactCard), current admins,
-//                    add admin, handoff steps and change password (this file)
+// Office contact (OfficeContactCard), the service hours requirement
+// (RequiredHoursCard), current admins, add admin, handoff steps and change
+// password. The other admin pages: Dashboard (AdminStatistics), Accounts,
+// Users and Opportunities - see AdminPages.jsx and AdminLayout.
 // =============================================================================
 
 import { useEffect, useState } from "react";
@@ -18,7 +14,6 @@ import {
   Typography,
   Button,
   TextField,
-  IconButton,
   Stack,
   Divider,
   Alert,
@@ -28,12 +23,7 @@ import {
   DialogContent,
   DialogContentText,
   DialogActions,
-  Tabs,
-  Tab,
 } from "@mui/material";
-
-import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
-import AdminPanelSettingsRoundedIcon from "@mui/icons-material/AdminPanelSettingsRounded";
 
 import api, { getErrorMessage } from "../../api/axios";
 import LoadError from "../../components/LoadError";
@@ -42,21 +32,16 @@ import PasswordRequirements from "../../components/PasswordRequirements";
 import { isPasswordValid } from "../../utils/passwordRules";
 import { validateName, validateEmail } from "../../utils/validation";
 import { logout } from "../../utils/auth";
-import AccountApprovalCard from "../../components/AccountApprovalCard";
 import ChangePasswordCard from "../../components/ChangePasswordCard";
-import UsersCard from "../../components/UsersCard";
-import OpportunitiesOverviewCard from "../../components/OpportunitiesOverviewCard";
+import AdminLayout from "../../components/admin/AdminLayout";
 import OfficeContactCard from "../../components/OfficeContactCard";
 import RequiredHoursCard from "../../components/RequiredHoursCard";
 import PasswordField from "../../components/PasswordField";
 
 const emptyAdminForm = { firstName: "", lastName: "", email: "", password: "" };
 
-export default function AdminDashboard() {
+export default function AdminSettings() {
   const currentUserId = Number(localStorage.getItem("userId"));
-
-  // Selected section tab: 0 = Accounts, 1 = Opportunities, 2 = Admins & Settings
-  const [section, setSection] = useState(0);
 
   const [admins, setAdmins] = useState([]);
   const [loadingAdmins, setLoadingAdmins] = useState(true);
@@ -139,62 +124,11 @@ export default function AdminDashboard() {
   const isLastAdmin = admins.length <= 1;
 
   return (
-    <Box sx={{ bgcolor: "#F5F5F7", minHeight: "100vh", p: 5 }}>
-      {/* HEADER */}
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <Typography variant="h4" sx={{ fontWeight: 700 }}>
-          Admin Dashboard
-        </Typography>
-
-        <IconButton sx={{ color: "#111010ff" }} onClick={() => logout()}>
-          <LogoutRoundedIcon />
-        </IconButton>
-      </Box>
-
-      {/* BANNER */}
-      <Paper
-        elevation={0}
-        sx={{
-          mt: 3,
-          mb: 4,
-          p: 4,
-          borderRadius: "20px",
-          bgcolor: "#E8F5E9",
-          display: "flex",
-          alignItems: "center",
-          gap: 3,
-        }}
-      >
-        <AdminPanelSettingsRoundedIcon sx={{ fontSize: 64, color: "#0B3D2E" }} />
-        <Box>
-          <Typography sx={{ fontSize: "24px", fontWeight: 800 }}>Manage Accounts & Admins</Typography>
-          <Typography sx={{ color: "#4B5563", mt: 0.5 }}>
-            Approve new accounts, add or remove admins, and hand off admin access when someone leaves.
-          </Typography>
-        </Box>
-      </Paper>
-
-      {/* SECTION TABS */}
-      <Tabs value={section} onChange={(e, v) => setSection(v)} sx={{ mb: 3 }}>
-        <Tab label="Accounts" sx={{ fontWeight: 600 }} />
-        <Tab label="Opportunities" sx={{ fontWeight: 600 }} />
-        <Tab label="Admins & Settings" sx={{ fontWeight: 600 }} />
-      </Tabs>
-
-      {/* ACCOUNTS: approval switches + pending/declined (P5a), users + Approver switch (P5b) */}
-      {section === 0 && (
-        <>
-          <AccountApprovalCard />
-          <UsersCard />
-        </>
-      )}
-
-      {/* OPPORTUNITIES: overview + admin approve/reject (P5b, M2) */}
-      {section === 1 && <OpportunitiesOverviewCard />}
-
-      {/* ADMINS & SETTINGS: office contact + admin management (below) */}
-      {section === 2 && (
-      <>
+    <AdminLayout
+      active="settings"
+      title="Settings"
+      subtitle="Office contact, hours requirement and admin access"
+    >
       <OfficeContactCard />
       {/* Standard / transfer service hours requirement (migration 009) */}
       <RequiredHoursCard />
@@ -202,7 +136,7 @@ export default function AdminDashboard() {
       <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap", alignItems: "flex-start" }}>
         {/* LEFT COLUMN: admin list + handoff steps */}
         <Stack spacing={3} sx={{ flex: "1 1 420px" }}>
-          <Paper elevation={0} sx={{ p: 3, borderRadius: "20px" }}>
+          <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", boxShadow: "0 1px 2px rgba(11,61,46,0.06)" }}>
             <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
               Current Admins
             </Typography>
@@ -268,7 +202,7 @@ export default function AdminDashboard() {
 
         {/* RIGHT COLUMN: add admin + change password */}
         <Stack spacing={3} sx={{ flex: "1 1 420px" }}>
-          <Paper elevation={0} sx={{ p: 3, borderRadius: "20px" }}>
+          <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", boxShadow: "0 1px 2px rgba(11,61,46,0.06)" }}>
             <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
               Add an Admin
             </Typography>
@@ -336,8 +270,6 @@ export default function AdminDashboard() {
           <ChangePasswordCard title="Change My Password" />
         </Stack>
       </Box>
-      </>
-      )}
 
       {/* REMOVE CONFIRMATION */}
       <Dialog open={!!removeTarget} onClose={() => setRemoveTarget(null)}>
@@ -356,6 +288,6 @@ export default function AdminDashboard() {
           </Button>
         </DialogActions>
       </Dialog>
-    </Box>
+    </AdminLayout>
   );
 }
