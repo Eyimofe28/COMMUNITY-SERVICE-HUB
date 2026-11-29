@@ -492,6 +492,48 @@ describe("Student registration", () => {
 });
 
 // =============================================================================
+// Expired pending opportunities (start time passed before review)
+// =============================================================================
+describe("Expired pending opportunities", () => {
+    const insertPending = async (date, title) => (await db.query(
+        `INSERT INTO opportunity ("Faculty_ID", "Title", "Date", "Start_Time", "End_Time", "Duration",
+                                  "Location", "Person_In_Charge", "Approval_Status", "Type")
+         VALUES ($1, $2, $3, '09:00', '11:00', 2, 'Gym', 'Test Faculty', 'Pending', 'other')
+         RETURNING "Opportunity_ID"`,
+        [u.faculty1.userId, title, date]
+    )).rows[0].Opportunity_ID;
+    const inQueue = async (id) =>
+        (await api("GET", "/opportunity/pending", { token: u.approver1.token })).body.pending.some((o) => o.Opportunity_ID === id);
+
+    test("an expired pending opportunity leaves the approvers' queue but stays Pending", async () => {
+        const expired = await insertPending(addDays(todayOnCampus(), -2), "Expired Review");
+        const upcoming = await insertPending(addDays(todayOnCampus(), 5), "Upcoming Review");
+        assert.equal(await inQueue(expired), false, "expired one is not in the queue");
+        assert.equal(await inQueue(upcoming), true, "future one still is");
+
+        // Not rejected automatically - still Pending for the faculty member
+        const mine = (await api("GET", "/opportunity/my-submissions", { token: u.faculty1.token })).body.submissions;
+        assert.equal(mine.find((o) => o.Opportunity_ID === expired).Approval_Status, "Pending");
+    });
+
+    test("rescheduling an expired opportunity puts it back in the queue", async () => {
+        const id = await insertPending(addDays(todayOnCampus(), -1), "Reschedule Me");
+        const res = await api("PUT", `/opportunity/${id}`, {
+            token: u.faculty1.token,
+            body: opportunity({ title: "Reschedule Me", date: addDays(todayOnCampus(), 10) }),
+        });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.equal(await inQueue(id), true);
+    });
+
+    test("an expired opportunity cannot be approved", async () => {
+        const id = await insertPending(addDays(todayOnCampus(), -3), "Too Late");
+        const res = await api("PATCH", `/opportunity/approve/${id}`, { token: u.approver1.token, body: { status: "Approved" } });
+        assert.equal(res.status, 400);
+    });
+});
+
+// =============================================================================
 // Undoing an approval, and admin cancellation
 // =============================================================================
 describe("Approval undo and admin cancel", () => {

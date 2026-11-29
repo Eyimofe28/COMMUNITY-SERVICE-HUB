@@ -491,6 +491,7 @@ exports.listRejectedByMe = async (req, res) => {
 
 exports.listPending = async (req, res) => {
     try {
+        const now = nowOnCampus(); // { date: "YYYY-MM-DD", time: "HH:MM" } on campus
         const { rows: pending } = await db.query(
             `SELECT
                 "Opportunity_ID",
@@ -508,8 +509,12 @@ exports.listPending = async (req, res) => {
             FROM opportunity
             WHERE "Approval_Status" = 'Pending'
               AND "Faculty_ID" <> $1   -- not their own submissions (they can't decide those)
+              -- not expired: an opportunity whose start time (campus time) has
+              -- passed can no longer be approved, so it leaves the queue; the
+              -- faculty member sees it as Expired and can reschedule or withdraw
+              AND ("Date" > $2::date OR ("Date" = $2::date AND "Start_Time" > $3::time))
             ORDER BY "Date" ASC, "Start_Time" ASC`,
-            [req.user.userId]
+            [req.user.userId, now.date, now.time]
         );
 
         return res.status(200).json({

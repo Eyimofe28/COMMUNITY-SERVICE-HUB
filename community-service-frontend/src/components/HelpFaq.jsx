@@ -125,6 +125,16 @@ const MANAGE_OWN = [
     ),
   },
   {
+    q: "What if my opportunity isn't reviewed before its date?",
+    a: (
+      <P>
+        Once its start time passes while it is still pending, it shows as Expired on your Dashboard. It can no
+        longer be approved, so it leaves the approvers' queue. Choose Reschedule to give it a new date (it goes
+        back for review as Pending), or withdraw it. Expired opportunities are never rejected automatically.
+      </P>
+    ),
+  },
+  {
     q: "How do announcements work?",
     a: (
       <P>

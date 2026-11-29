@@ -54,6 +54,7 @@ import {
   toMinutes,
   formatTime,
   formatDurationMinutes,
+  isExpiredPending,
 } from "../../utils/dates";
 
 export default function FacultyCreateOpportunity() {
@@ -76,6 +77,8 @@ export default function FacultyCreateOpportunity() {
   const [mode, setMode] = useState(editId ? null : "create"); // null while loading
   const [rejectionReason, setRejectionReason] = useState("");
   const [loadError, setLoadError] = useState("");
+  // Editing an expired pending opportunity (its start time passed before review)
+  const [expired, setExpired] = useState(false);
   // true once the faculty member picks a type themselves; until then the type
   // follows the suggestion from the title
   const [typeChosen, setTypeChosen] = useState(false);
@@ -106,6 +109,7 @@ export default function FacultyCreateOpportunity() {
           Capacity: opp.Capacity ? String(opp.Capacity) : "",
         });
         setTypeChosen(true); // keep the saved type; editing the title won't change it
+        setExpired(isExpiredPending(opp));
         setRejectionReason(opp.Rejection_Reason || "");
         setMode(opp.Approval_Status === "Rejected" ? "resubmit" : "edit");
       })
@@ -302,6 +306,14 @@ export default function FacultyCreateOpportunity() {
         {mode === "resubmit" && rejectionReason && (
           <Alert severity="error" sx={{ mb: 3 }}>
             <strong>Rejected:</strong> {rejectionReason}
+          </Alert>
+        )}
+
+        {/* Expired: a new date is needed before it can go back for review */}
+        {mode === "edit" && expired && (
+          <Alert severity="warning" sx={{ mb: 3 }}>
+            <strong>Expired:</strong> this opportunity wasn't reviewed before its date. Choose a new date and
+            times, then save to send it back to the approvers.
           </Alert>
         )}
 

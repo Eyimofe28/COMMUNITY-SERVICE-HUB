@@ -50,6 +50,8 @@ const STATUS_STYLE = {
   Approved: { bgcolor: "#DCFCE7", color: "#166534" },
   Rejected: { bgcolor: "#FEE2E2", color: "#B91C1C" },
   Cancelled: { bgcolor: "#E5E7EB", color: "#374151" },
+  // Shown (not stored) for a Pending opportunity whose start time passed
+  Expired: { bgcolor: "#FEF3C7", color: "#92400E" },
 };
 
 const fullName = (first, last) => [first, last].filter(Boolean).join(" ");
@@ -180,7 +182,10 @@ export default function OpportunitiesOverviewCard() {
                   </Box>
 
                   <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 1 }}>
-                    <Chip size="small" label={o.Approval_Status} sx={{ ...STATUS_STYLE[o.Approval_Status], fontWeight: 600 }} />
+                    {(() => {
+                      const shown = o.Approval_Status === "Pending" && started ? "Expired" : o.Approval_Status;
+                      return <Chip size="small" label={shown} sx={{ ...STATUS_STYLE[shown], fontWeight: 600 }} />;
+                    })()}
                     {o.Approval_Status === "Pending" && (
                       <Stack direction="row" spacing={1}>
                         <Button
@@ -220,7 +225,7 @@ export default function OpportunitiesOverviewCard() {
                     )}
                     {o.Approval_Status === "Pending" && started && (
                       <Typography variant="caption" sx={{ color: "#B91C1C" }}>
-                        Start time passed - can only be rejected
+                        Not reviewed before its start time - the faculty member can reschedule or withdraw it
                       </Typography>
                     )}
                   </Box>
