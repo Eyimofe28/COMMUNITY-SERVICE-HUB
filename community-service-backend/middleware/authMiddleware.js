@@ -47,10 +47,19 @@ module.exports = async (req, res, next) => {
             return res.status(401).json({ message: "Your account is not active. Log in again for details." });
         }
 
-        // 5. Attach the user to the request for the route handlers.
+        // 5. A token issued before the last password change is no longer valid,
+        //    so changing a password signs out every other browser. (iat = the
+        //    token's issue time in whole seconds; the change time is stored
+        //    rounded down to the second by the same server clock.)
+        const changedAt = rows[0].Password_Changed_At;
+        if (changedAt && decoded.iat < Math.floor(new Date(changedAt).getTime() / 1000)) {
+            return res.status(401).json({ message: "Your password was changed. Please log in again." });
+        }
+
+        // 6. Attach the user to the request for the route handlers.
         //    The role comes from the database, NOT from the token, so an admin
         //    promoting/demoting an approver takes effect on the very next request.
-        const { Approver, ...info } = rows[0];
+        const { Approver, Password_Changed_At, ...info } = rows[0];
         req.user = {
             userId: decoded.userId,
             role: effectiveRole(info.Role, Approver),

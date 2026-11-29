@@ -17,7 +17,7 @@ exports.effectiveRole = (role, approverFlag) =>
 // SQL that loads a user together with their approver flag and status (one query)
 exports.USER_WITH_ROLE_SQL = `
     SELECT u."User_ID", u."First_Name", u."Last_Name", u."Email", u."Role",
-           u."Account_Status", f."Approver"
+           u."Account_Status", u."Password_Changed_At", u."Created_At", f."Approver"
     FROM users u
     LEFT JOIN faculty f ON f."User_ID" = u."User_ID"
     WHERE u."User_ID" = $1`;

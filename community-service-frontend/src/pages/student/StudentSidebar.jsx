@@ -71,10 +71,10 @@ export default function StudentSidebar({ active }) {
         ))}
       </Stack>
 
-      {/* Settings (F3) */}
+      {/* Settings & Help (F3) */}
       <SidebarButton
         icon={<SettingsRoundedIcon />}
-        label="Settings"
+        label="Settings & Help"
         active={active === "settings"}
         onClick={() => (window.location.href = `${process.env.PUBLIC_URL}/settings`)}
         sx={{ height: 50 }}

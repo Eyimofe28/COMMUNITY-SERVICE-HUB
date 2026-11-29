@@ -7,6 +7,7 @@
 // which is why My Opportunities, Announcements and Attendance are in their menu.
 //
 //   <ApproverRoleCard />            Approvals page: what the role can / can't do
+//                                   (same text as the Settings Help & FAQ)
 //   <ApproverRoleNote page="..." /> one-line note on the shared faculty pages
 //                                   (renders nothing for regular faculty)
 //   <ApproverNothingYet />          empty state when an approver has no
@@ -28,17 +29,19 @@ import { getSession } from "../utils/auth";
 
 export const isApproverSession = () => getSession().role === "approver";
 
-const CAN = [
+// Shared with the Help & FAQ section on the Settings page (one source of text)
+export const APPROVER_CAN = [
   "Approve or reject the pending opportunities other faculty members submit. Students only ever see approved ones.",
   "Give a reason when you reject, so the faculty member can fix and resubmit it.",
   "Look back at the opportunities you approved or rejected (tabs below).",
   "Keep managing opportunities you created before becoming an approver: edit, withdraw or cancel them, post announcements and take attendance.",
 ];
 
-const CANNOT = [
+export const APPROVER_CANNOT = [
   "Create new opportunities. Faculty members do that.",
   "Review your own opportunities. Another approver or an administrator does.",
-  "Change a decision once it is made, or decide after an opportunity has started.",
+  "Change a decision once it is made.",
+  "Approve an opportunity after its start time has passed (you can still reject it to clear it from the queue).",
   "See other faculty members' announcements, registered students or attendance.",
 ];
 
@@ -76,6 +79,7 @@ function RuleList({ items, icon }) {
 
 // Approvals page: the full explanation, collapsible
 export function ApproverRoleCard() {
+  const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(readCollapsed);
 
   const toggle = () => {
@@ -114,7 +118,7 @@ export function ApproverRoleCard() {
               You can
             </Typography>
             <RuleList
-              items={CAN}
+              items={APPROVER_CAN}
               icon={<CheckCircleRoundedIcon fontSize="small" sx={{ color: "#10B981", mt: "1px" }} />}
             />
           </Box>
@@ -123,11 +127,19 @@ export function ApproverRoleCard() {
               You can't
             </Typography>
             <RuleList
-              items={CANNOT}
+              items={APPROVER_CANNOT}
               icon={<BlockRoundedIcon fontSize="small" sx={{ color: "#DC2626", mt: "1px" }} />}
             />
           </Box>
         </Box>
+
+        <Button
+          size="small"
+          onClick={() => navigate("/settings#help")}
+          sx={{ mt: 1, textTransform: "none", fontWeight: 600, color: "#0B3D2E" }}
+        >
+          More help: Settings &amp; Help
+        </Button>
       </Collapse>
     </Paper>
   );

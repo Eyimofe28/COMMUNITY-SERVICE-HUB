@@ -53,8 +53,13 @@ async function main() {
             return;
         }
 
-        await db.query('UPDATE users SET "Password_Hash" = $1 WHERE "User_ID" = $2', [hashed, rows[0].User_ID]);
-        console.log(`Password reset for existing admin ${email}.`);
+        // Also signs the admin out everywhere (tokens issued before this are rejected)
+        const changedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
+        await db.query(
+            'UPDATE users SET "Password_Hash" = $1, "Password_Changed_At" = $2 WHERE "User_ID" = $3',
+            [hashed, changedAt, rows[0].User_ID]
+        );
+        console.log(`Password reset for existing admin ${email}. Any open sessions were signed out.`);
     } else {
         if (!firstName || !lastName) {
             console.log("Error: first and last name are required to create a new admin.");

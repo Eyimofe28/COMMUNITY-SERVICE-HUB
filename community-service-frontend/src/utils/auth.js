@@ -35,6 +35,12 @@ export function updateSessionRole(role, firstName) {
   if (firstName) localStorage.setItem("firstName", firstName);
 }
 
+// Swap in the fresh token the backend returns after a password change (the old
+// one stops working, which is what signs out every other browser)
+export function replaceToken(token) {
+  if (token) localStorage.setItem("token", token);
+}
+
 export function getSession() {
   return {
     token: localStorage.getItem("token"),
