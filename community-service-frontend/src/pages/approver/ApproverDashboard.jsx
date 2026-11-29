@@ -10,8 +10,10 @@ import {
   Tabs,
   Tab,
   Alert,
+  Avatar,
 } from "@mui/material";
 
+import FactCheckRoundedIcon from "@mui/icons-material/FactCheckRounded";
 import VolunteerActivismRoundedIcon from "@mui/icons-material/VolunteerActivismRounded";
 import CleaningServicesRoundedIcon from "@mui/icons-material/CleaningServicesRounded";
 import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
@@ -183,11 +185,10 @@ export default function ApproverDashboard() {
             </Typography>
           </Box>
 
-          <img
-            src="https://cdn-icons-png.flaticon.com/512/4140/4140048.png"
-            alt="Approver"
-            width={110}
-          />
+          {/* Approval badge: a built-in icon in the site greens (no outside image) */}
+          <Avatar sx={{ width: 96, height: 96, bgcolor: "#D1FAE5" }} aria-label="Approvals">
+            <FactCheckRoundedIcon sx={{ fontSize: 52, color: "#0B3D2E" }} />
+          </Avatar>
         </Paper>
 
         {/* Result of the last approve / reject */}

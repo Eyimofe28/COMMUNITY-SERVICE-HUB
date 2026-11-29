@@ -22,7 +22,7 @@ export default function StudentSidebar({ active }) {
   const navItems = [
     { icon: <HomeRoundedIcon />, route: "/student/dashboard", key: "dashboard", label: "Dashboard" },
     { icon: <ListAltRoundedIcon />, route: "/student/registered", key: "registered", label: "Registered Opportunities" },
-    { icon: <EmojiEventsRoundedIcon />, route: "/student/completed", key: "completed", label: "Completed & Missed" },
+    { icon: <EmojiEventsRoundedIcon />, route: "/student/completed", key: "completed", label: "Service Progress" },
     { icon: <CampaignRoundedIcon />, route: "/student/messages", key: "messages", label: "Announcements" },
   ];
 

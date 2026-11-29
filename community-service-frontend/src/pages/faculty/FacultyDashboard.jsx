@@ -397,8 +397,8 @@ export default function FacultyDashboard() {
 
       <Box sx={{ flex: 1, borderRadius: "30px", bgcolor: "#ffffff", p: 4, overflow: "hidden", display: "flex", flexDirection: "column" }}>
         
-        {/* ----- Top Bar ----- */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        {/* ----- Top Bar (same spacing as the student pages) ----- */}
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
           <Typography variant="h5" sx={{ fontWeight: 700, color: "#111827" }}>
             {/* Approvers use this page to manage the opportunities they created */}
             {getSession().role === "approver" ? "My Opportunities" : "Dashboard"}
