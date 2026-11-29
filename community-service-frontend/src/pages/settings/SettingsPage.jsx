@@ -1,8 +1,8 @@
 // =============================================================================
 // Settings & Help - /settings for students, faculty and approvers
 // -----------------------------------------------------------------------------
-// An interactive, one-card-at-a-time layout on the dark green of the login
-// page. The current card floats with the login page's green glow:
+// An interactive, one-card-at-a-time layout on a light green background. The
+// current card floats with the login page's green glow:
 //   1. Account   - who you are (read-only; the office contact changes details)
 //   2. Password  - change password (signs out every other device)
 //   3. Help      - role-aware FAQ (components/HelpFaq.jsx)
@@ -47,8 +47,11 @@ const STEPS = [
 
 const stepFromHash = (hash) => Math.max(0, STEPS.findIndex((s) => s.hash === hash));
 
-// Login page look: dark green background, white card with a green glow
+// Site colours; the card uses the login page's green glow
 const GREEN = "#0B3D2E";
+const LIGHT_BG = "#F0F9F5";
+const BORDER = "#D1FAE5";
+const HOVER = "#E5F6ED";
 const GLOW = "0 0 25px 5px rgba(0, 255, 140, 1)";
 
 // One label / value line in the Account card
@@ -77,10 +80,12 @@ function ArrowButton({ direction, disabled, onClick, label }) {
         width: 52,
         height: 52,
         flexShrink: 0,
-        bgcolor: "rgba(255,255,255,0.12)",
-        color: "#fff",
-        "&:hover": { bgcolor: "rgba(255,255,255,0.22)" },
-        "&.Mui-disabled": { color: "rgba(255,255,255,0.25)" },
+        bgcolor: "#fff",
+        color: GREEN,
+        border: `1px solid ${BORDER}`,
+        boxShadow: "0 4px 12px rgba(11,61,46,0.12)",
+        "&:hover": { bgcolor: HOVER },
+        "&.Mui-disabled": { bgcolor: "transparent", color: "#C9D6D0", borderColor: "transparent", boxShadow: "none" },
       }}
     >
       {direction === "left" ? <ChevronLeftRoundedIcon fontSize="large" /> : <ChevronRightRoundedIcon fontSize="large" />}
@@ -206,7 +211,7 @@ export default function SettingsPage() {
       <Box
         sx={{
           flex: 1,
-          bgcolor: GREEN,
+          bgcolor: LIGHT_BG,
           borderRadius: "30px",
           p: 3.5,
           display: "flex",
@@ -214,10 +219,10 @@ export default function SettingsPage() {
           overflow: "hidden",
         }}
       >
-        <Typography variant="h5" sx={{ fontWeight: 700, color: "#fff" }}>
+        <Typography variant="h5" sx={{ fontWeight: 700, color: GREEN, mb: 0.5 }}>
           Settings &amp; Help
         </Typography>
-        <Typography variant="body2" sx={{ color: "rgba(255,255,255,0.7)" }}>
+        <Typography variant="body2" sx={{ color: "#6B7280", mb: 2 }}>
           Use the arrows (or your keyboard's arrow keys) to move between cards.
         </Typography>
 
@@ -292,9 +297,10 @@ export default function SettingsPage() {
                 fontWeight: 600,
                 borderRadius: "999px",
                 px: 2.5,
-                color: i === step ? GREEN : "#fff",
-                bgcolor: i === step ? "#fff" : "rgba(255,255,255,0.12)",
-                "&:hover": { bgcolor: i === step ? "#fff" : "rgba(255,255,255,0.22)" },
+                color: i === step ? "#fff" : GREEN,
+                bgcolor: i === step ? GREEN : "#fff",
+                border: `1px solid ${i === step ? GREEN : BORDER}`,
+                "&:hover": { bgcolor: i === step ? "#0d4d38" : HOVER },
               }}
             >
               {s.label}
