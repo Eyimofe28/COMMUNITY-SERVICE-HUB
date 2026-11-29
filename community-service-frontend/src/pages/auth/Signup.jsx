@@ -1,13 +1,16 @@
 // =============================================================================
 // Signup (registration) page
 // -----------------------------------------------------------------------------
-// Flow: user fills the form -> every field is validated live -> POST /api/auth/signup
-// -> on success they are sent to the login page with an "Account created" notice.
+// Flow (two short steps, so the form always fits without scrolling):
+//   1. role, name, email (+ department for faculty) -> Next
+//   2. password + confirm -> Create account -> POST /api/auth/signup
+// On success they are sent to the login page with an "Account created" notice;
+// "email already registered" brings them back to step 1.
 //
 // INPUT VALIDATION: each field is checked with the shared rules in
 //   utils/validation.js and utils/passwordRules.js (copies of the backend rules).
-//   Errors show under a field once it has been left, or for every field when
-//   Continue is pressed. Nothing is sent until the whole form is valid, and the
+//   Errors show under a field once it has been left, or for every field of the
+//   step when Next / Create account is pressed. Nothing is sent until the whole form is valid, and the
 //   backend validates everything again.
 // SECURITY: Confirm Password prevents typos locking users out; the password is
 //   only sent once and never stored in the browser. Admin accounts cannot be
@@ -39,6 +42,39 @@ const ROLES = [
   { value: "student", label: "Student", hint: "Find and join opportunities", Icon: SchoolRoundedIcon },
   { value: "faculty", label: "Faculty", hint: "Create and run opportunities", Icon: CastForEducationRoundedIcon },
 ];
+
+// "Step 1 of 2" with two small bars (the current and finished steps are green)
+function StepIndicator({ step }) {
+  return (
+    <Box sx={{ textAlign: "right", flexShrink: 0, pt: 1 }} aria-label={`Step ${step} of 2`}>
+      <Typography variant="caption" sx={{ color: "#6B7280", fontWeight: 600 }}>
+        Step {step} of 2
+      </Typography>
+      <Box sx={{ display: "flex", gap: 0.5, mt: 0.5, justifyContent: "flex-end" }}>
+        {[1, 2].map((n) => (
+          <Box
+            key={n}
+            sx={{
+              width: 28,
+              height: 6,
+              borderRadius: 3,
+              bgcolor: n <= step ? "#0B3D2E" : "#E5E7EB",
+              transition: "background-color 0.3s ease",
+            }}
+          />
+        ))}
+      </Box>
+    </Box>
+  );
+}
+
+// Step 2 slides in from the right, step 1 (going back) from the left
+const stepAnimation = (step) => ({
+  animation: `${step === 2 ? "stepInRight" : "stepInLeft"} 0.35s ease both`,
+  "@keyframes stepInRight": { from: { opacity: 0, transform: "translateX(24px)" }, to: { opacity: 1, transform: "none" } },
+  "@keyframes stepInLeft": { from: { opacity: 0, transform: "translateX(-24px)" }, to: { opacity: 1, transform: "none" } },
+  "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+});
 
 // Two big cards instead of a dropdown; works like a radio group (arrow keys
 // are not needed - each card is a button with aria-checked)
@@ -95,9 +131,13 @@ export default function Signup() {
     department: ""
   });
 
-  // Fields the user has left (errors only show after that, or after pressing Continue)
+  // Two short steps so the form always fits without scrolling:
+  //   1 = role, name, email (+ department)    2 = password + confirm
+  const [step, setStep] = useState(1);
+  // Fields the user has left, and the steps they tried to finish - errors only
+  // show after that (Next / Create account shows every error of that step)
   const [touched, setTouched] = useState({});
-  const [submitted, setSubmitted] = useState(false);
+  const [attempted, setAttempted] = useState({ 1: false, 2: false });
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState("");
 
@@ -113,8 +153,16 @@ export default function Signup() {
   };
   const hasErrors = Object.values(errors).some(Boolean);
 
+  // Which fields belong to which step
+  const STEP_FIELDS = {
+    1: ["firstName", "lastName", "email", "department"],
+    2: ["password", "confirmPassword"],
+  };
+  const stepOf = (field) => (STEP_FIELDS[1].includes(field) ? 1 : 2);
+  const stepHasErrors = (n) => STEP_FIELDS[n].some((field) => errors[field]);
+
   // Props shared by every text field: value, change/blur handlers, error display
-  const showError = (field) => (touched[field] || submitted) && !!errors[field];
+  const showError = (field) => (touched[field] || attempted[stepOf(field)]) && !!errors[field];
   const fieldProps = (field) => ({
     name: field,
     value: form[field],
@@ -130,8 +178,16 @@ export default function Signup() {
 
   const handleSignup = async (e) => {
     e.preventDefault(); // stay on the page; the form is handled here
-    setSubmitted(true);
     setServerError("");
+
+    // Step 1 -> check its fields, then move on to the password step
+    if (step === 1) {
+      setAttempted((prev) => ({ ...prev, 1: true }));
+      if (!stepHasErrors(1)) setStep(2);
+      return;
+    }
+
+    setAttempted({ 1: true, 2: true });
     if (hasErrors) return; // show every field's error instead of sending
 
     setSubmitting(true);
@@ -158,6 +214,8 @@ export default function Signup() {
       navigate("/login");
     } catch (error) {
       setServerError(getErrorMessage(error, "Sign up failed. Please try again."));
+      // 409 = email already registered: that field is on step 1
+      if (error.response?.status === 409) setStep(1);
     } finally {
       setSubmitting(false);
     }
@@ -166,7 +224,7 @@ export default function Signup() {
   return (
     <AuthBackground>
       <AuthCard
-        minHeight={640}
+        minHeight={560}
         onBack={() => navigate("/welcome")}
         side={
           <>
@@ -191,10 +249,15 @@ export default function Signup() {
         }
       >
         <Box component="form" noValidate onSubmit={handleSignup}>
-          <Typography variant="h4" sx={{ mb: 0.5, fontWeight: 800, color: "#0B3D2E" }}>
-            Create account
+          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 2 }}>
+            <Typography variant="h4" sx={{ mb: 0.5, fontWeight: 800, color: "#0B3D2E" }}>
+              Create account
+            </Typography>
+            <StepIndicator step={step} />
+          </Box>
+          <Typography sx={{ color: "#6B7280", mb: 2.5 }}>
+            {step === 1 ? "I am signing up as a..." : "Choose a password for your account."}
           </Typography>
-          <Typography sx={{ color: "#6B7280", mb: 2.5 }}>I am signing up as a...</Typography>
 
           {serverError && (
             <Alert severity="error" sx={{ mb: 2, borderRadius: "12px" }}>
@@ -202,6 +265,10 @@ export default function Signup() {
             </Alert>
           )}
 
+          {/* Each step slides in from the side it comes from */}
+          <Box key={step} sx={stepAnimation(step)}>
+          {step === 1 ? (
+          <>
           <RoleChoice value={form.role} onChange={(role) => setForm({ ...form, role })} />
 
           <Box sx={{ display: "flex", gap: 2 }}>
@@ -222,6 +289,12 @@ export default function Signup() {
             <TextField label="Department" fullWidth size="small" sx={{ mb: 0.5 }} {...fieldProps("department")} />
           )}
 
+          <ArrowButton type="submit" sx={{ mt: 1 }}>
+            Next
+          </ArrowButton>
+          </>
+          ) : (
+          <>
           <PasswordField label="Password" autoComplete="new-password" fullWidth size="small" sx={{ mb: 0.5 }} {...fieldProps("password")} />
 
           <Box sx={{ mb: 2, px: 0.5 }}>
@@ -237,9 +310,22 @@ export default function Signup() {
             {...fieldProps("confirmPassword")}
           />
 
-          <ArrowButton type="submit" disabled={submitting}>
-            {submitting ? "Creating account..." : "Create account"}
-          </ArrowButton>
+          <Box sx={{ display: "flex", gap: 1.5 }}>
+            <Button
+              variant="outlined"
+              onClick={() => setStep(1)}
+              disabled={submitting}
+              sx={{ borderRadius: "12px", textTransform: "none", fontWeight: 600, color: "#0B3D2E", borderColor: "#0B3D2E", px: 3 }}
+            >
+              Back
+            </Button>
+            <ArrowButton type="submit" disabled={submitting}>
+              {submitting ? "Creating account..." : "Create account"}
+            </ArrowButton>
+          </Box>
+          </>
+          )}
+          </Box>
         </Box>
       </AuthCard>
     </AuthBackground>

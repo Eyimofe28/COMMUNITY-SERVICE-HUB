@@ -1,6 +1,9 @@
 // =============================================================================
 // TreeBlob - the site's tree illustration sitting on a pale mint blob
-// (Welcome, Login, Signup). The image's white edges blend into the blob.
+// (Welcome, Login, Signup). The picture has a white background: it is clipped
+// to an oval (no square corners) and blended into the blob only - the wrapper
+// is its own blending group (isolation), so it also works on the frosted
+// green panels of Login and Signup, not just on white.
 //   <TreeBlob width="62%" maxWidth={300} />
 // =============================================================================
 
@@ -9,7 +12,7 @@ import treeImage from "../../pages/auth/tree4.jpg";
 
 export default function TreeBlob({ width = "62%", maxWidth = 300, sx }) {
   return (
-    <Box sx={{ position: "relative", width, maxWidth, display: "flex", justifyContent: "center", ...sx }}>
+    <Box sx={{ position: "relative", width, maxWidth, display: "flex", justifyContent: "center", isolation: "isolate", ...sx }}>
       <Box
         component="svg"
         viewBox="0 0 100 100"
@@ -28,7 +31,8 @@ export default function TreeBlob({ width = "62%", maxWidth = 300, sx }) {
           width: "88%",
           maxWidth: 260,
           objectFit: "contain",
-          mixBlendMode: "multiply", // blends the image's white edges into the blob
+          mixBlendMode: "multiply", // white background takes on the blob colour
+          clipPath: "ellipse(57% 57% at 50% 50%)", // trims the square corners only
         }}
       />
     </Box>
