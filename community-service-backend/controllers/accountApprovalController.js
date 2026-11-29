@@ -19,7 +19,15 @@
 // =============================================================================
 
 const db = require("../config/db");
-const { getApprovalSettings, setSetting, getOfficeContact } = require("../utils/settings");
+const {
+    getApprovalSettings,
+    setSetting,
+    getOfficeContact,
+    getRequiredHours,
+    isValidRequiredHours,
+    MIN_REQUIRED_HOURS,
+    MAX_REQUIRED_HOURS,
+} = require("../utils/settings");
 
 const STATUSES = ["pending", "declined"];
 
@@ -165,5 +173,98 @@ exports.approveAllPending = async (req, res) => {
     } catch (error) {
         console.error("Approve All Pending Error:", error);
         return res.status(500).json({ message: "Server error approving accounts." });
+    }
+};
+
+// -----------------------------------------------------------------------------
+// Service hours requirement (migration 009)
+// -----------------------------------------------------------------------------
+// How many students each requirement applies to right now (shown with a warning
+// before saving, because a change applies to everyone of that type at once)
+async function requirementCounts() {
+    const { rows } = await db.query(
+        `SELECT COUNT(*) FILTER (WHERE "Transfer_Status" <> 'confirmed')::int AS standard,
+                COUNT(*) FILTER (WHERE "Transfer_Status" = 'confirmed')::int AS transfer,
+                COUNT(*) FILTER (WHERE "Transfer_Status" = 'pending')::int AS pending
+         FROM student`
+    );
+    return rows[0];
+}
+
+// GET /api/admin/settings/required-hours
+//   -> { standard, transfer, students: { standard, transfer, pending }, limits }
+exports.getRequiredHoursSettings = async (req, res) => {
+    try {
+        return res.status(200).json({
+            ...(await getRequiredHours()),
+            students: await requirementCounts(),
+            limits: { min: MIN_REQUIRED_HOURS, max: MAX_REQUIRED_HOURS },
+        });
+    } catch (error) {
+        console.error("Get Required Hours Error:", error);
+        return res.status(500).json({ message: "Server error retrieving the hours requirement." });
+    }
+};
+
+// PUT /api/admin/settings/required-hours   Body: { standard?: number, transfer?: number }
+// Applies to every student of that type immediately.
+exports.updateRequiredHours = async (req, res) => {
+    try {
+        const changes = Object.entries(req.body || {}).filter(([key]) => ["standard", "transfer"].includes(key));
+        if (changes.length === 0) {
+            return res.status(400).json({ message: "Send standard and/or transfer hours." });
+        }
+        if (changes.some(([, value]) => !isValidRequiredHours(value))) {
+            return res.status(400).json({
+                message: `Required hours must be a number from ${MIN_REQUIRED_HOURS} to ${MAX_REQUIRED_HOURS}, in half-hour steps.`,
+            });
+        }
+        for (const [key, value] of changes) {
+            await setSetting(`required_hours_${key}`, value);
+        }
+        return res.status(200).json({
+            message: "Hours requirement saved. It applies to all students of that type now.",
+            ...(await getRequiredHours()),
+            students: await requirementCounts(),
+        });
+    } catch (error) {
+        console.error("Update Required Hours Error:", error);
+        return res.status(500).json({ message: "Server error saving the hours requirement." });
+    }
+};
+
+// PATCH /api/admin/students/:userId/transfer   Body: { status: "confirmed" | "none" }
+// Confirm a student's transfer status, or set them back to standard (decline /
+// remove). Only admins change it after sign-up.
+exports.setTransferStatus = async (req, res) => {
+    try {
+        const userId = Number(req.params.userId);
+        const { status } = req.body || {};
+        if (!Number.isInteger(userId) || userId <= 0) {
+            return res.status(400).json({ message: "Invalid student." });
+        }
+        if (!["confirmed", "none"].includes(status)) {
+            return res.status(400).json({ message: 'Status must be "confirmed" or "none".' });
+        }
+        const { rows } = await db.query(
+            `UPDATE student s SET "Transfer_Status" = $1
+             FROM users u
+             WHERE s."User_ID" = $2 AND u."User_ID" = s."User_ID"
+             RETURNING u."First_Name", u."Last_Name"`,
+            [status, userId]
+        );
+        if (rows.length === 0) {
+            return res.status(404).json({ message: "Student not found." });
+        }
+        const name = `${rows[0].First_Name} ${rows[0].Last_Name}`;
+        return res.status(200).json({
+            message: status === "confirmed"
+                ? `${name} is now a confirmed transfer student.`
+                : `${name} now has the standard requirement.`,
+            transferStatus: status,
+        });
+    } catch (error) {
+        console.error("Set Transfer Status Error:", error);
+        return res.status(500).json({ message: "Server error updating transfer status." });
     }
 };

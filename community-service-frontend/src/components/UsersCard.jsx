@@ -22,6 +22,7 @@ import {
   Tab,
   Chip,
   Switch,
+  Button,
   FormControlLabel,
   TextField,
   InputAdornment,
@@ -37,6 +38,7 @@ import { useFeedback } from "./Feedback";
 const FILTERS = [
   { label: "All", match: () => true },
   { label: "Students", match: (u) => u.Role === "student" },
+  { label: "Transfer requests", match: (u) => u.Role === "student" && u.Transfer_Status === "pending" },
   { label: "Faculty", match: (u) => u.Role === "faculty" && !u.Approver },
   { label: "Approvers", match: (u) => u.Role === "faculty" && u.Approver === true },
   { label: "Admins", match: (u) => u.Role === "admin" },
@@ -92,6 +94,20 @@ export default function UsersCard() {
       await loadUsers();
     } catch (err) {
       feedback.error(getErrorMessage(err, "Failed to update approver status."));
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  // Confirm / decline a student's transfer status ("confirmed" | "none"), then refresh
+  const setTransfer = async (user, status) => {
+    setSavingId(user.User_ID);
+    try {
+      const res = await api.patch(`/admin/students/${user.User_ID}/transfer`, { status });
+      feedback.success(res.data.message);
+      await loadUsers();
+    } catch (err) {
+      feedback.error(getErrorMessage(err, "Failed to update transfer status."));
     } finally {
       setSavingId(null);
     }
@@ -177,6 +193,12 @@ export default function UsersCard() {
                   <Box sx={{ display: "flex", gap: 1, mt: 0.5, flexWrap: "wrap" }}>
                     <Chip size="small" label={chip.label} sx={{ bgcolor: chip.bgcolor }} />
                     {isFacultyMember && u.Faculty_Dept && <Chip size="small" variant="outlined" label={u.Faculty_Dept} />}
+                    {u.Role === "student" && u.Transfer_Status === "confirmed" && (
+                      <Chip size="small" label="Transfer" sx={{ bgcolor: "#E0E7FF" }} />
+                    )}
+                    {u.Role === "student" && u.Transfer_Status === "pending" && (
+                      <Chip size="small" label="Transfer - waiting for confirmation" sx={{ bgcolor: "#FEF3C7" }} />
+                    )}
                     {u.Account_Status !== "approved" && (
                       <Chip
                         size="small"
@@ -186,6 +208,32 @@ export default function UsersCard() {
                     )}
                   </Box>
                 </Box>
+
+                {/* Transfer status - students only */}
+                {u.Role === "student" && (
+                  <Box sx={{ display: "flex", gap: 1 }}>
+                    {u.Transfer_Status === "pending" ? (
+                      <>
+                        <Button size="small" variant="contained" disabled={savingId !== null} onClick={() => setTransfer(u, "confirmed")}
+                          sx={{ textTransform: "none", bgcolor: "#0B3D2E", "&:hover": { bgcolor: "#0d4d38" } }}>
+                          Confirm transfer
+                        </Button>
+                        <Button size="small" variant="outlined" color="error" disabled={savingId !== null} onClick={() => setTransfer(u, "none")}
+                          sx={{ textTransform: "none" }}>
+                          Decline
+                        </Button>
+                      </>
+                    ) : u.Transfer_Status === "confirmed" ? (
+                      <Button size="small" disabled={savingId !== null} onClick={() => setTransfer(u, "none")} sx={{ textTransform: "none" }}>
+                        Set to standard
+                      </Button>
+                    ) : (
+                      <Button size="small" disabled={savingId !== null} onClick={() => setTransfer(u, "confirmed")} sx={{ textTransform: "none" }}>
+                        Mark as transfer
+                      </Button>
+                    )}
+                  </Box>
+                )}
 
                 {/* Approver switch - faculty only */}
                 {isFacultyMember && (

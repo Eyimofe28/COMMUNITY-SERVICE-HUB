@@ -2,7 +2,9 @@
 // Service hours maths - the Service Progress page and its hours planner
 // -----------------------------------------------------------------------------
 // Symbols (as shown to students under "How this is calculated"):
-//   T  hours required to graduate (REQUIRED_HOURS)
+//   T  hours THIS student must complete: set by admins (standard or transfer)
+//      and sent by GET /auth/me as requiredHours (REQUIRED_HOURS is only the
+//      fallback while that loads)
 //   C  hours completed (attendance recorded), plus upcoming hours U when the
 //      student chooses to count opportunities they are registered for
 //   S  semesters left (whole number, entered by the student)
@@ -20,7 +22,8 @@
 // pick up floating-point error (e.g. 0.1 + 0.2), then converted back.
 // =============================================================================
 
-// Hours of community service required to graduate
+// Fallback requirement (the standard default) until the student's own
+// requirement has loaded from GET /auth/me
 export const REQUIRED_HOURS = 60;
 
 // Limits for the planner inputs

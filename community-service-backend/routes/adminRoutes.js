@@ -58,6 +58,11 @@ router.put("/settings/approval", auth, isAdmin, accountApproval.updateApprovalSe
 router.get("/settings/office-contact", auth, isAdmin, accountApproval.getOfficeContact);
 router.put("/settings/office-contact", auth, isAdmin, accountApproval.updateOfficeContact);
 
+// Service hours requirement (standard / transfer) and student transfer status
+router.get("/settings/required-hours", auth, isAdmin, accountApproval.getRequiredHoursSettings);
+router.put("/settings/required-hours", auth, isAdmin, accountApproval.updateRequiredHours);
+router.patch("/students/:userId/transfer", auth, isAdmin, accountApproval.setTransferStatus);
+
 // Pending / declined accounts and decisions
 router.get("/accounts", auth, isAdmin, accountApproval.listAccounts);
 router.post("/accounts/approve-all", auth, isAdmin, accountApproval.approveAllPending);

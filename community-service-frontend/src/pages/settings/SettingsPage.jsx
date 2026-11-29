@@ -178,6 +178,18 @@ export default function SettingsPage() {
         <Detail label="Email" value={account.email} />
         {account.department && <Detail label="Department" value={account.department} />}
         {account.memberSince && <Detail label="Member since" value={formatDate(campusDateOf(account.memberSince))} />}
+        {account.role === "student" && account.requiredHours && (
+          <Detail
+            label="Service hours requirement"
+            value={`${account.requiredHours} hours${
+              account.transferStatus === "confirmed"
+                ? " (transfer student)"
+                : account.transferStatus === "pending"
+                ? " (transfer status waiting for confirmation)"
+                : ""
+            }`}
+          />
+        )}
         <Typography variant="body2" sx={{ color: "#6B7280" }}>
           To change your name, email or department, contact {officeContact}.
         </Typography>
@@ -203,7 +215,12 @@ export default function SettingsPage() {
         Answers for your role. Still stuck? Contact {officeContact}.
       </Typography>
       <Box sx={{ maxHeight: "48vh", overflowY: "auto", pr: 1 }}>
-        <HelpFaq role={role} officeContact={officeContact} />
+        <HelpFaq
+          role={role}
+          officeContact={officeContact}
+          requiredHours={account?.requiredHours}
+          requirements={account?.requirements}
+        />
       </Box>
     </>
   );

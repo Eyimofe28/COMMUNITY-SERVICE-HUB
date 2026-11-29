@@ -39,7 +39,8 @@ const P = ({ children }) => (
   </Typography>
 );
 
-const STUDENT = [
+// Student questions use the student's own requirement (req = { requiredHours, requirements })
+const student = (req) => [
   {
     q: "How do I sign up for an opportunity?",
     a: (
@@ -66,7 +67,7 @@ const STUDENT = [
       <P>
         After the opportunity, the faculty member in charge records attendance and the hours you served (up
         to the length of the opportunity). Those hours appear on your Service Progress page and count toward
-        your {REQUIRED_HOURS}-hour goal.
+        your {req.requiredHours}-hour requirement.
       </P>
     ),
   },
@@ -105,6 +106,16 @@ const STUDENT = [
       <P>
         On the Announcements page. Faculty post updates there for everyone registered. Announcements are
         one-way, so to ask a question, contact the faculty member directly.
+      </P>
+    ),
+  },
+  {
+    q: "I'm a transfer student. How many hours do I need?",
+    a: (
+      <P>
+        Transfer students need {req.requirements.transfer} hours instead of {req.requirements.standard}. Choose
+        "Transfer student" when you sign up; the Community Service office confirms it, and until then the
+        standard requirement applies. Your Service Progress page always shows the number that applies to you.
       </P>
     ),
   },
@@ -224,16 +235,21 @@ const account = (officeContact) => [
   },
 ];
 
-function questionsFor(role, officeContact) {
-  if (role === "student") return [...STUDENT, ...account(officeContact)];
+function questionsFor(role, officeContact, req) {
+  if (role === "student") return [...student(req), ...account(officeContact)];
   if (role === "approver") return [...APPROVER, ...MANAGE_OWN, ...account(officeContact)];
   return [...FACULTY_ONLY, ...MANAGE_OWN, ...account(officeContact)];
 }
 
-export default function HelpFaq({ role, officeContact = "the Community Service office" }) {
+export default function HelpFaq({
+  role,
+  officeContact = "the Community Service office",
+  requiredHours = REQUIRED_HOURS,
+  requirements = { standard: REQUIRED_HOURS, transfer: 40 },
+}) {
   return (
     <Box>
-      {questionsFor(role, officeContact).map(({ q, a }) => (
+      {questionsFor(role, officeContact, { requiredHours, requirements }).map(({ q, a }) => (
         <Accordion
           key={q}
           disableGutters

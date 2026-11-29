@@ -16,7 +16,7 @@ const db = require("../config/db");
 const { validatePassword, hashPassword, verifyPassword, needsRehash } = require("../utils/passwordPolicy");
 const { normalizeEmail, validateName, validateEmail, validateDepartment } = require("../utils/validation");
 const { effectiveRole, accountStatusNotice } = require("../utils/roles");
-const { requiresApproval, getOfficeContact } = require("../utils/settings");
+const { requiresApproval, getOfficeContact, getRequiredHours, requiredHoursFor } = require("../utils/settings");
 
 // Postgres error code for a UNIQUE constraint violation (e.g. duplicate email)
 const UNIQUE_VIOLATION = "23505";
@@ -31,7 +31,7 @@ const TOKEN_LIFETIME = process.env.JWT_EXPIRES_IN || "1d";
 // Accounts are created immediately. Admin approval of new accounts is planned.
 // -----------------------------------------------------------------------------
 exports.signup = async (req, res) => {
-    const { email, password, role, firstName, lastName, department } = req.body;
+    const { email, password, role, firstName, lastName, department, transferStudent } = req.body;
 
     let client;
     try {
@@ -58,6 +58,13 @@ exports.signup = async (req, res) => {
         if (inputError) {
             return res.status(400).json({ message: inputError });
         }
+
+        // Students may say they are transferring in (true/false, optional). It is
+        // only a request: the standard requirement applies until an admin confirms.
+        if (transferStudent !== undefined && typeof transferStudent !== "boolean") {
+            return res.status(400).json({ message: "transferStudent must be true or false." });
+        }
+        const transferStatus = role === "student" && transferStudent === true ? "pending" : "none";
 
         // Friendly early check for an existing account (the UNIQUE constraint on
         // users."Email" is the real guarantee - see the catch block below)
@@ -93,8 +100,8 @@ exports.signup = async (req, res) => {
 
         if (role === "student") {
             await client.query(
-                'INSERT INTO student ("User_ID", "Service_Hours_Total") VALUES ($1, 0)',
-                [userId]
+                'INSERT INTO student ("User_ID", "Service_Hours_Total", "Transfer_Status") VALUES ($1, 0, $2)',
+                [userId, transferStatus]
             );
         }
 
@@ -242,6 +249,15 @@ function signToken(userId, role) {
 // changed by an admin (e.g. promoted to approver) is picked up without logging
 // in again. The role is the one authMiddleware read from the database.
 // -----------------------------------------------------------------------------
+// For students: { transferStatus, requiredHours, requirements: { standard, transfer } }
+async function studentRequirement(user) {
+  if (user.info.Role !== "student") return {};
+  const { rows } = await db.query('SELECT "Transfer_Status" FROM student WHERE "User_ID" = $1', [user.userId]);
+  const transferStatus = rows[0]?.Transfer_Status || "none";
+  const requirements = await getRequiredHours();
+  return { transferStatus, requiredHours: requiredHoursFor(transferStatus, requirements), requirements };
+}
+
 exports.me = async (req, res) => {
   try {
     // Faculty / approvers: include their department (shown on the Settings page)
@@ -261,6 +277,8 @@ exports.me = async (req, res) => {
       // Settings page: "Member since" and who to contact to change details
       memberSince: req.user.info.Created_At,
       officeContact: await getOfficeContact(),
+      // Students: transfer status and the hours THEY need (Service Progress)
+      ...(await studentRequirement(req.user)),
     });
   } catch (error) {
     console.error("Me Error:", error);

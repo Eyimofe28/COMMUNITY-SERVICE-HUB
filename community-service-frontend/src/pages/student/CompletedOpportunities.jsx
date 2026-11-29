@@ -31,6 +31,9 @@ export default function CompletedOpportunities() {
   const [missed, setMissed] = useState([]);
   // Hours of registered opportunities whose attendance is not recorded yet (planner)
   const [upcomingHours, setUpcomingHours] = useState(0);
+  // This student's requirement (admin-set; standard or confirmed transfer)
+  const [requiredHours, setRequiredHours] = useState(REQUIRED_HOURS);
+  const [transferStatus, setTransferStatus] = useState("none");
   // 0 = Completed tab, 1 = Missed tab, 2 = Plan your hours (golden tab)
   const [tab, setTab] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -46,9 +49,12 @@ export default function CompletedOpportunities() {
       setLoading(true);
       setLoadError("");
       try {
-        const res = await api.get(
-          "/opportunity/my-registrations"
-        );
+        const [res, me] = await Promise.all([
+          api.get("/opportunity/my-registrations"),
+          api.get("/auth/me"),
+        ]);
+        setRequiredHours(Number(me.data.requiredHours) || REQUIRED_HOURS);
+        setTransferStatus(me.data.transferStatus || "none");
 
         // History: attended ones count toward hours, missed ones (Attended = false)
         // are listed separately. Not-yet-recorded ones stay on the Registered page.
@@ -77,7 +83,7 @@ export default function CompletedOpportunities() {
   const totalHours = sumHours(completed.map((opp) => opp.Hours_Earned));
 
   const progressPercent = Math.min(
-    Math.round((totalHours / REQUIRED_HOURS) * 100),
+    Math.round((totalHours / requiredHours) * 100),
     100
   );
 
@@ -143,8 +149,14 @@ export default function CompletedOpportunities() {
               Your Service Progress
             </Typography>
             <Typography sx={{ color: "#4B5563" }}>
-              You’ve completed {totalHours} of {REQUIRED_HOURS} required community service hours.
+              You’ve completed {totalHours} of {requiredHours} required community service hours.
             </Typography>
+            {transferStatus === "pending" && (
+              <Typography variant="body2" sx={{ color: "#92400E", mt: 1 }}>
+                Your transfer status is waiting for the Community Service office to confirm it. Until then
+                the standard requirement applies.
+              </Typography>
+            )}
           </Box>
 
           {/* circular progress manually styled */} 
@@ -224,7 +236,7 @@ export default function CompletedOpportunities() {
           </Box>
         ) : tab === 2 ? (
           /* ---------------- PLAN YOUR HOURS TAB (utils/serviceProgress.js) ---------------- */
-          <HoursPlanner completed={totalHours} upcoming={upcomingHours} />
+          <HoursPlanner completed={totalHours} upcoming={upcomingHours} required={requiredHours} />
         ) : tab === 0 ? (
           /* ---------------- COMPLETED TAB ---------------- */
           completed.length === 0 ? (

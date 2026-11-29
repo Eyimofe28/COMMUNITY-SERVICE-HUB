@@ -47,6 +47,7 @@ import ChangePasswordCard from "../../components/ChangePasswordCard";
 import UsersCard from "../../components/UsersCard";
 import OpportunitiesOverviewCard from "../../components/OpportunitiesOverviewCard";
 import OfficeContactCard from "../../components/OfficeContactCard";
+import RequiredHoursCard from "../../components/RequiredHoursCard";
 import PasswordField from "../../components/PasswordField";
 
 const emptyAdminForm = { firstName: "", lastName: "", email: "", password: "" };
@@ -195,6 +196,8 @@ export default function AdminDashboard() {
       {section === 2 && (
       <>
       <OfficeContactCard />
+      {/* Standard / transfer service hours requirement (migration 009) */}
+      <RequiredHoursCard />
 
       <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap", alignItems: "flex-start" }}>
         {/* LEFT COLUMN: admin list + handoff steps */}

@@ -8,6 +8,9 @@
 //       "true" = new accounts of that role wait for an admin's approval
 //   office_contact
 //       who users are told to contact in the approval messages
+//   required_hours_standard / required_hours_transfer
+//       service hours students need (migration 009); transfer applies only to
+//       students whose transfer status an admin has confirmed
 //
 // REUSABILITY: used by signup/login (authController) and the admin endpoints.
 // =============================================================================
@@ -19,7 +22,13 @@ const DEFAULTS = {
     require_approval_student: "false",
     require_approval_faculty: "false",
     office_contact: "Community Service office",
+    required_hours_standard: "60",
+    required_hours_transfer: "40",
 };
+
+// Limits for the required hours an admin can set (half-hour steps)
+const MIN_REQUIRED_HOURS = 1;
+const MAX_REQUIRED_HOURS = 500;
 
 // Reads one setting; `runner` can be a transaction client instead of the pool
 async function getSetting(key, runner = db) {
@@ -50,4 +59,35 @@ async function getApprovalSettings() {
 
 const getOfficeContact = () => getSetting("office_contact");
 
-module.exports = { getSetting, setSetting, requiresApproval, getApprovalSettings, getOfficeContact };
+// { standard: 60, transfer: 40 } as numbers
+async function getRequiredHours(runner = db) {
+    return {
+        standard: Number(await getSetting("required_hours_standard", runner)),
+        transfer: Number(await getSetting("required_hours_transfer", runner)),
+    };
+}
+
+// The requirement for one student: transfer only once an admin confirmed it
+const requiredHoursFor = (transferStatus, requirements) =>
+    transferStatus === "confirmed" ? requirements.transfer : requirements.standard;
+
+// Valid required hours: a number from MIN to MAX in half-hour steps
+const isValidRequiredHours = (value) =>
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= MIN_REQUIRED_HOURS &&
+    value <= MAX_REQUIRED_HOURS &&
+    Number.isInteger(value * 2);
+
+module.exports = {
+    getSetting,
+    setSetting,
+    requiresApproval,
+    getApprovalSettings,
+    getOfficeContact,
+    getRequiredHours,
+    requiredHoursFor,
+    isValidRequiredHours,
+    MIN_REQUIRED_HOURS,
+    MAX_REQUIRED_HOURS,
+};
