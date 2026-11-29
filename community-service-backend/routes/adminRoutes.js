@@ -5,6 +5,7 @@ const auth = require("../middleware/authMiddleware");
 const { isAdmin } = require("../middleware/roleMiddleware");
 const adminController = require("../controllers/adminController");
 const accountApproval = require("../controllers/accountApprovalController");
+const statistics = require("../controllers/statisticsController");
 
 // List admins
 router.get("/admins", auth, isAdmin, adminController.getAdmins);
@@ -60,6 +61,9 @@ router.put("/settings/office-contact", auth, isAdmin, accountApproval.updateOffi
 
 // Service hours requirement (standard / transfer) and student transfer status
 router.get("/settings/required-hours", auth, isAdmin, accountApproval.getRequiredHoursSettings);
+
+// Statistics dashboard (aggregated participation; ?period=fall-2026 | all)
+router.get("/statistics", auth, isAdmin, statistics.getStatistics);
 router.put("/settings/required-hours", auth, isAdmin, accountApproval.updateRequiredHours);
 router.patch("/students/:userId/transfer", auth, isAdmin, accountApproval.setTransferStatus);
 

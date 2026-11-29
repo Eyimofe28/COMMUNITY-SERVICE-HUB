@@ -804,6 +804,140 @@ describe("Hours requirement and transfer students", () => {
     });
 });
 // =============================================================================
+// Statistics dashboard (admins) - checked on an isolated past semester (Fall 2001)
+// =============================================================================
+describe("Statistics dashboard", () => {
+    const sid = {}; // s1..s6 -> User_ID (students made only for these tests)
+    let oppA, oppB;
+
+    const insertStudent = async (name) => {
+        const { rows } = await db.query(
+            `INSERT INTO users ("First_Name", "Last_Name", "Email", "Password_Hash", "Role", "Account_Status")
+             VALUES ('Stat', $1, $2, 'x', 'student', 'approved') RETURNING "User_ID"`,
+            [name, email(`stat-${name}`)]
+        );
+        await db.query('INSERT INTO student ("User_ID") VALUES ($1)', [rows[0].User_ID]);
+        return rows[0].User_ID;
+    };
+    const insertOpp = async (date, status, title) => (await db.query(
+        `INSERT INTO opportunity ("Faculty_ID", "Title", "Date", "Start_Time", "End_Time", "Duration",
+                                  "Location", "Person_In_Charge", "Approval_Status", "Type")
+         VALUES ($1, $2, $3, '09:00', '12:00', 3, 'Gym', 'Test Faculty', $4, 'outreach')
+         RETURNING "Opportunity_ID"`,
+        [u.faculty1.userId, title, date, status]
+    )).rows[0].Opportunity_ID;
+    const register = (student, opp) => registerDirect(sid[student], opp);
+    const attend = (student, opp, attended, hours) => db.query(
+        'INSERT INTO attendance ("Student_ID", "Opportunity_ID", "Attended", "Hours_Earned") VALUES ($1, $2, $3, $4)',
+        [sid[student], opp, attended, hours]
+    );
+    const stats = (period, token = u.admin.token) => api("GET", `/admin/statistics?period=${period}`, { token });
+
+    before(async () => {
+        for (const s of ["s1", "s2", "s3", "s4", "s5", "s6"]) sid[s] = await insertStudent(s);
+
+        // A: 6 registered, 5 attended (2 + 2 + 3 + 1.5 + 2 = 10.5 h), 1 absent
+        oppA = await insertOpp("2001-09-10", "Approved", "Stats A");
+        for (const s of ["s1", "s2", "s3", "s4", "s5", "s6"]) await register(s, oppA);
+        await attend("s1", oppA, true, 2);
+        await attend("s2", oppA, true, 2);
+        await attend("s3", oppA, true, 3);
+        await attend("s4", oppA, true, 1.5);
+        await attend("s5", oppA, true, 2);
+        await attend("s6", oppA, false, 0);
+
+        // B: 3 registered, 2 attended (1 h each), 1 not recorded yet
+        oppB = await insertOpp("2001-10-05", "Approved", "Stats B");
+        for (const s of ["s1", "s2", "s3"]) await register(s, oppB);
+        await attend("s1", oppB, true, 1);
+        await attend("s2", oppB, true, 1);
+
+        // C: cancelled - its registration must not count
+        const oppC = await insertOpp("2001-11-01", "Cancelled", "Stats C");
+        await register("s4", oppC);
+
+        // Spring 2002: a group of only 2 students
+        const oppD = await insertOpp("2002-02-01", "Approved", "Stats D");
+        for (const s of ["s1", "s2"]) {
+            await register(s, oppD);
+            await attend(s, oppD, true, 3);
+        }
+    });
+
+    test("totals, pooled attendance rate and cancelled count for a semester", async () => {
+        const res = await stats("fall-2001");
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.equal(res.body.period.label, "Fall 2001");
+        assert.deepEqual(res.body.totals, {
+            opportunities: 2,
+            opportunitiesWithAttendance: 2,
+            cancelled: 1,
+            registrations: 9,        // 6 + 3 (cancelled C left out)
+            recordedAttendance: 8,   // 6 + 2 (B's third student not recorded yet)
+            attendees: 7,            // 5 + 2
+            verifiedHours: 12.5,     // 10.5 + 2
+            attendanceRate: 87.5,    // pooled: 7 / 8
+        });
+    });
+
+    test("per-opportunity rows with their own rates", async () => {
+        const rows = (await stats("fall-2001")).body.opportunities;
+        const a = rows.find((r) => r.id === oppA);
+        const b = rows.find((r) => r.id === oppB);
+        assert.deepEqual(
+            [a.registrations, a.recordedAttendance, a.attendees, a.hours, a.attendanceRate],
+            [6, 6, 5, 10.5, 83.3]
+        );
+        assert.deepEqual(
+            [b.registrations, b.recordedAttendance, b.attendees, b.hours, b.attendanceRate],
+            [3, 2, 2, 2, 100]
+        );
+        assert.equal(rows.length, 2, "cancelled opportunity not listed");
+    });
+
+    test("engagement: 5 active students shown exactly, with mean and median", async () => {
+        const e = (await stats("fall-2001")).body.engagement;
+        // hours per active student: s1 3, s2 3, s3 3, s4 1.5, s5 2 (s6 was absent)
+        assert.equal(e.activeStudents, 5);
+        assert.equal(e.meanHoursPerActiveStudent, 2.5); // 12.5 / 5
+        assert.equal(e.medianHoursPerActiveStudent, 3); // 1.5, 2, [3], 3, 3
+    });
+
+    test("engagement: a group under 5 is shown as <5 and its average is withheld", async () => {
+        const res = await stats("spring-2002");
+        assert.equal(res.body.totals.attendees, 2);
+        assert.equal(res.body.engagement.activeStudents, "<5");
+        assert.equal(res.body.engagement.meanHoursPerActiveStudent, null);
+        assert.equal(res.body.engagement.medianHoursPerActiveStudent, null);
+        for (const v of Object.values(res.body.engagement.progress)) {
+            assert.ok(v === "<5" || (Number.isInteger(v) && (v === 0 || v >= 5)), `progress value ${v}`);
+        }
+    });
+
+    test("comparison with the previous semester and the list of semesters", async () => {
+        const res = await stats("spring-2002");
+        assert.equal(res.body.previous.key, "fall-2001");
+        assert.equal(res.body.previous.totals.attendees, 7);
+        const keys = res.body.periods.map((p) => p.key);
+        assert.ok(keys.includes("fall-2001") && keys.includes("spring-2002"));
+        assert.equal(keys[keys.length - 1], "all");
+        assert.ok(keys.indexOf("spring-2002") < keys.indexOf("fall-2001"), "newest first");
+    });
+
+    test("a semester with no opportunities has zero totals and no rate", async () => {
+        const t = (await stats("summer-2001")).body.totals;
+        assert.equal(t.registrations, 0);
+        assert.equal(t.attendanceRate, null);
+    });
+
+    test("admins only, and the period must be valid", async () => {
+        assert.equal((await stats("fall-2001", u.student1.token)).status, 403);
+        assert.equal((await stats("fall-2001", u.faculty1.token)).status, 403);
+        assert.equal((await stats("winter-2001")).status, 400);
+        assert.equal((await api("GET", "/admin/statistics", { token: u.admin.token })).status, 200, "defaults to the current semester");
+    });
+});
+// =============================================================================
 // Server hardening
 // =============================================================================
 describe("Server hardening", () => {

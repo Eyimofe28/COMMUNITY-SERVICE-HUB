@@ -1,0 +1,273 @@
+// =============================================================================
+// Statistics dashboard (admins) - GET /api/admin/statistics?period=fall-2026|all
+// -----------------------------------------------------------------------------
+// Aggregated community service participation, per the requirements:
+//   R2 totals      registrations, recorded attendees (marked attended) and
+//                  verified service hours
+//   R3 rate        attendance rate = attended / (attended + absent), only over
+//                  opportunities whose attendance has been submitted; the
+//                  overall rate is POOLED (sum attended / sum recorded)
+//   R4 table       per opportunity: registrations, recorded, attended, rate, hours
+//   R5 engagement  group figures only; any student group smaller than
+//                  SMALL_GROUP (5) is reported as "<5" and its average/median
+//                  are withheld, so no single student can be singled out
+//
+// Scope of a period: APPROVED opportunities dated inside it (semester by the
+// opportunity's date - utils/semesters.js). Cancelled ones are left out of
+// totals and rates and only counted. "Met the requirement" compares each
+// student's ALL-TIME hours with their OWN requirement (standard or confirmed
+// transfer), whatever period is selected.
+// =============================================================================
+
+const db = require("../config/db");
+const { parsePeriod, previousPeriod, currentPeriod, periodOf, sortPeriodsNewestFirst, ALL_TIME } = require("../utils/semesters");
+const { getRequiredHours } = require("../utils/settings");
+
+const SMALL_GROUP = 5;
+
+// A student count: exact when 0 or >= 5, otherwise "<5"
+const protect = (n) => (n > 0 && n < SMALL_GROUP ? "<5" : n);
+
+const num = (v) => (v === null || v === undefined ? 0 : Number(v));
+const rate = (attended, recorded) => (recorded > 0 ? Math.round((attended / recorded) * 1000) / 10 : null);
+
+// SQL condition + params for "opportunity dated inside the period"
+function periodFilter(period, alias, firstParam) {
+    if (!period || period.key === "all") return { sql: "TRUE", params: [] };
+    return {
+        sql: `${alias}."Date" BETWEEN $${firstParam}::date AND $${firstParam + 1}::date`,
+        params: [period.start, period.end],
+    };
+}
+
+// R2 + R3 totals for a period
+async function totalsFor(period) {
+    const f = periodFilter(period, "o", 1);
+    const { rows } = await db.query(
+        `SELECT
+            COUNT(*) FILTER (WHERE o."Approval_Status" = 'Approved')::int AS opportunities,
+            COUNT(*) FILTER (WHERE o."Approval_Status" = 'Cancelled')::int AS cancelled,
+            COALESCE(SUM(r.n) FILTER (WHERE o."Approval_Status" = 'Approved'), 0)::int AS registrations,
+            COALESCE(SUM(a.recorded) FILTER (WHERE o."Approval_Status" = 'Approved'), 0)::int AS recorded,
+            COALESCE(SUM(a.attended) FILTER (WHERE o."Approval_Status" = 'Approved'), 0)::int AS attendees,
+            COALESCE(SUM(a.hours) FILTER (WHERE o."Approval_Status" = 'Approved'), 0) AS hours,
+            COUNT(*) FILTER (WHERE o."Approval_Status" = 'Approved' AND a.recorded > 0)::int AS "withAttendance"
+         FROM opportunity o
+         LEFT JOIN (SELECT "Opportunity_ID", COUNT(*) AS n FROM registration GROUP BY 1) r
+                ON r."Opportunity_ID" = o."Opportunity_ID"
+         LEFT JOIN (SELECT "Opportunity_ID",
+                           COUNT(*) AS recorded,
+                           COUNT(*) FILTER (WHERE "Attended") AS attended,
+                           SUM("Hours_Earned") FILTER (WHERE "Attended") AS hours
+                    FROM attendance GROUP BY 1) a
+                ON a."Opportunity_ID" = o."Opportunity_ID"
+         WHERE o."Approval_Status" IN ('Approved', 'Cancelled') AND ${f.sql}`,
+        f.params
+    );
+    const t = rows[0];
+    return {
+        opportunities: t.opportunities,
+        opportunitiesWithAttendance: t.withAttendance,
+        cancelled: t.cancelled,
+        registrations: t.registrations,
+        recordedAttendance: t.recorded,
+        attendees: t.attendees,
+        verifiedHours: num(t.hours),
+        attendanceRate: rate(t.attendees, t.recorded), // pooled, percent with 1 decimal
+    };
+}
+
+// R4: one row per approved opportunity in the period
+async function opportunitiesFor(period) {
+    const f = periodFilter(period, "o", 1);
+    const { rows } = await db.query(
+        `SELECT o."Opportunity_ID" AS id, o."Title" AS title, o."Type" AS type, o."Date" AS date,
+                o."Person_In_Charge" AS "personInCharge", o."Capacity" AS capacity,
+                COALESCE(r.n, 0)::int AS registrations,
+                COALESCE(a.recorded, 0)::int AS "recordedAttendance",
+                COALESCE(a.attended, 0)::int AS attendees,
+                COALESCE(a.hours, 0) AS hours
+         FROM opportunity o
+         LEFT JOIN (SELECT "Opportunity_ID", COUNT(*) AS n FROM registration GROUP BY 1) r
+                ON r."Opportunity_ID" = o."Opportunity_ID"
+         LEFT JOIN (SELECT "Opportunity_ID",
+                           COUNT(*) AS recorded,
+                           COUNT(*) FILTER (WHERE "Attended") AS attended,
+                           SUM("Hours_Earned") FILTER (WHERE "Attended") AS hours
+                    FROM attendance GROUP BY 1) a
+                ON a."Opportunity_ID" = o."Opportunity_ID"
+         WHERE o."Approval_Status" = 'Approved' AND ${f.sql}
+         ORDER BY o."Date" DESC, o."Start_Time" DESC`,
+        f.params
+    );
+    return rows.map((r) => ({
+        ...r,
+        hours: num(r.hours),
+        // null = attendance not submitted yet (not 0%)
+        attendanceRate: rate(r.attendees, r.recordedAttendance),
+    }));
+}
+
+// Hours and attendees by opportunity type (bar chart)
+async function byTypeFor(period) {
+    const f = periodFilter(period, "o", 1);
+    const { rows } = await db.query(
+        `SELECT o."Type" AS type,
+                COUNT(DISTINCT o."Opportunity_ID")::int AS opportunities,
+                COUNT(a.*)::int AS recorded,
+                COUNT(a.*) FILTER (WHERE a."Attended")::int AS attendees,
+                COALESCE(SUM(a."Hours_Earned") FILTER (WHERE a."Attended"), 0) AS hours
+         FROM opportunity o
+         LEFT JOIN attendance a ON a."Opportunity_ID" = o."Opportunity_ID"
+         WHERE o."Approval_Status" = 'Approved' AND ${f.sql}
+         GROUP BY o."Type"
+         ORDER BY hours DESC, o."Type"`,
+        f.params
+    );
+    return rows.map((r) => ({
+        type: r.type,
+        opportunities: r.opportunities,
+        attendees: r.attendees,
+        hours: num(r.hours),
+        attendanceRate: rate(r.attendees, r.recorded),
+    }));
+}
+
+// Verified hours over time: weekly inside a semester, monthly for all time
+async function trendFor(period) {
+    const unit = period.key === "all" ? "month" : "week";
+    const f = periodFilter(period, "o", 1);
+    const { rows } = await db.query(
+        `SELECT to_char(date_trunc('${unit}', o."Date"), 'YYYY-MM-DD') AS start,
+                COALESCE(SUM(a."Hours_Earned") FILTER (WHERE a."Attended"), 0) AS hours,
+                COUNT(a.*) FILTER (WHERE a."Attended")::int AS attendees
+         FROM opportunity o
+         LEFT JOIN attendance a ON a."Opportunity_ID" = o."Opportunity_ID"
+         WHERE o."Approval_Status" = 'Approved' AND ${f.sql}
+         GROUP BY 1
+         ORDER BY 1`,
+        f.params
+    );
+    return { unit, points: rows.map((r) => ({ start: r.start, hours: num(r.hours), attendees: r.attendees })) };
+}
+
+// R5: student engagement - group figures only
+async function engagementFor(period) {
+    const req = await getRequiredHours();
+
+    // Hours each student earned in the period (only students with >= 1 attended)
+    const f = periodFilter(period, "o", 1);
+    const { rows: active } = await db.query(
+        `SELECT SUM(a."Hours_Earned") AS hours
+         FROM attendance a
+         JOIN opportunity o ON o."Opportunity_ID" = a."Opportunity_ID"
+         WHERE a."Attended" AND o."Approval_Status" = 'Approved' AND ${f.sql}
+         GROUP BY a."Student_ID"`,
+        f.params
+    );
+    const hours = active.map((r) => num(r.hours)).sort((a, b) => a - b);
+    const n = hours.length;
+    const mean = n ? Math.round((hours.reduce((s, h) => s + h, 0) / n) * 10) / 10 : null;
+    const median = n ? (n % 2 ? hours[(n - 1) / 2] : (hours[n / 2 - 1] + hours[n / 2]) / 2) : null;
+
+    // All-time progress against each student's OWN requirement (approved accounts)
+    const { rows: students } = await db.query(
+        `SELECT s."Service_Hours_Total" AS total, s."Transfer_Status" AS status
+         FROM student s JOIN users u ON u."User_ID" = s."User_ID"
+         WHERE u."Account_Status" = 'approved'`
+    );
+    const buckets = { none: 0, under25: 0, under50: 0, under100: 0, met: 0 };
+    const metBy = { standard: 0, transfer: 0 };
+    const groupSize = { standard: 0, transfer: 0 };
+    for (const s of students) {
+        const group = s.status === "confirmed" ? "transfer" : "standard";
+        const required = req[group];
+        const total = num(s.total);
+        const pct = (total / required) * 100;
+        groupSize[group] += 1;
+        if (total >= required) {
+            buckets.met += 1;
+            metBy[group] += 1;
+        } else if (total <= 0) buckets.none += 1;
+        else if (pct < 25) buckets.under25 += 1;
+        else if (pct < 50) buckets.under50 += 1;
+        else buckets.under100 += 1;
+    }
+
+    const small = n > 0 && n < SMALL_GROUP;
+    return {
+        smallGroupThreshold: SMALL_GROUP,
+        studentAccounts: protect(students.length),
+        activeStudents: protect(n), // >= 1 attended opportunity in the period
+        // Withheld for groups under 5: one student's average IS their hours
+        meanHoursPerActiveStudent: small ? null : mean,
+        medianHoursPerActiveStudent: small ? null : median,
+        noAttendanceYet: protect(buckets.none), // all time
+        progress: {
+            // share of their OWN requirement, all time
+            none: protect(buckets.none),
+            under25: protect(buckets.under25),
+            under25to50: protect(buckets.under50),
+            under50to100: protect(buckets.under100),
+            met: protect(buckets.met),
+        },
+        metRequirement: {
+            standard: protect(metBy.standard),
+            standardStudents: protect(groupSize.standard),
+            transfer: protect(metBy.transfer),
+            transferStudents: protect(groupSize.transfer),
+        },
+        requirements: req,
+    };
+}
+
+// The periods the dropdown offers: every semester with an opportunity, the
+// current semester, newest first, then "All time"
+async function availablePeriods() {
+    const { rows } = await db.query(
+        `SELECT DISTINCT to_char("Date", 'YYYY-MM-DD') AS date FROM opportunity WHERE "Approval_Status" IN ('Approved', 'Cancelled')`
+    );
+    const byKey = new Map([[currentPeriod().key, currentPeriod()]]);
+    for (const r of rows) {
+        const p = periodOf(r.date);
+        byKey.set(p.key, p);
+    }
+    return [...sortPeriodsNewestFirst([...byKey.values()]), ALL_TIME].map((p) => ({ key: p.key, label: p.label }));
+}
+
+exports.getStatistics = async (req, res) => {
+    try {
+        const period = req.query.period ? parsePeriod(req.query.period) : currentPeriod();
+        if (!period) {
+            return res.status(400).json({ message: 'Period must be like "fall-2026", "spring-2027" or "all".' });
+        }
+        const previous = previousPeriod(period);
+
+        const [totals, previousTotals, opportunities, byType, trend, engagement, periods] = await Promise.all([
+            totalsFor(period),
+            previous ? totalsFor(previous) : null,
+            opportunitiesFor(period),
+            byTypeFor(period),
+            trendFor(period),
+            engagementFor(period),
+            availablePeriods(),
+        ]);
+
+        return res.status(200).json({
+            period: { key: period.key, label: period.label, start: period.start, end: period.end },
+            previous: previous ? { key: previous.key, label: previous.label, totals: previousTotals } : null,
+            periods,
+            totals,
+            opportunities,
+            byType,
+            trend,
+            engagement,
+        });
+    } catch (error) {
+        console.error("Statistics Error:", error);
+        return res.status(500).json({ message: "Server error building the statistics." });
+    }
+};
+
+// Exported for tests
+exports.SMALL_GROUP = SMALL_GROUP;
