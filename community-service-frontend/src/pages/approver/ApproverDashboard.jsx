@@ -28,6 +28,7 @@ import FacultySidebar from "../faculty/FacultySidebar";
 import { formatDate, formatTimeRange, hasStarted } from "../../utils/dates";
 import { getErrorMessage } from "../../api/axios";
 import SearchField from "../../components/SearchField";
+import { ApproverRoleCard } from "../../components/ApproverRole";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 
 export default function ApproverDashboard() {
@@ -190,6 +191,9 @@ export default function ApproverDashboard() {
             <FactCheckRoundedIcon sx={{ fontSize: 52, color: "#0B3D2E" }} />
           </Avatar>
         </Paper>
+
+        {/* What approvers can and can't do (collapsible) */}
+        <ApproverRoleCard />
 
         {/* Result of the last approve / reject */}
         {status && (

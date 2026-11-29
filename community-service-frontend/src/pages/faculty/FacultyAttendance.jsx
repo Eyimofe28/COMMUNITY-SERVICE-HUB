@@ -36,6 +36,7 @@ import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import FacultySidebar from "./FacultySidebar";
 import { formatDate } from "../../utils/dates";
 import SearchField from "../../components/SearchField";
+import { ApproverRoleNote, ApproverNothingYet, isApproverSession } from "../../components/ApproverRole";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 
 // =============================================================
@@ -280,6 +281,8 @@ export default function FacultyAttendance() {
             <Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
               <CircularProgress size={24} />
             </Box>
+          ) : opps.length === 0 && isApproverSession() ? (
+            <ApproverNothingYet message="You don't have any approved opportunities of your own." />
           ) : opps.length === 0 ? (
             <Typography sx={{ mt: 2, color: "#6B7280" }}>
               You don&apos;t have any approved opportunities yet.
@@ -325,6 +328,9 @@ export default function FacultyAttendance() {
             flexDirection: "column",
           }}
         >
+          {/* Approvers only: attendance is limited to their own opportunities */}
+          <ApproverRoleNote page="attendance" sx={{ mb: 2 }} />
+
           <Box
             sx={{
               display: "flex",

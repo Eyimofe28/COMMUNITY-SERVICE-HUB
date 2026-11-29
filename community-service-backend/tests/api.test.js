@@ -575,6 +575,20 @@ describe("Announcements", () => {
     test("an unregistered student cannot read them", async () => {
         assert.equal((await api("GET", `/communication/${eventId}`, { token: u.student2.token })).status, 403);
     });
+
+    test("an approver cannot read another faculty member's announcements, even ones they approved", async () => {
+        assert.equal((await api("GET", `/communication/${eventId}`, { token: u.approver1.token })).status, 403);
+    });
+
+    test("an approver posts and reads announcements for their own opportunity", async () => {
+        const own = await insertApprovedOpportunity(u.approver1.userId, null, addDays(todayOnCampus(), 6), { title: "Approver's Own Event" });
+        const post = await api("POST", `/communication/${own}`, { token: u.approver1.token, body: { message: "Bring gloves." } });
+        assert.equal(post.status, 201);
+        const read = await api("GET", `/communication/${own}`, { token: u.approver1.token });
+        assert.equal(read.status, 200);
+        assert.equal(read.body.messages[0].message, "Bring gloves.");
+        assert.ok(read.body.messages[0].id, "each announcement has an id");
+    });
 });
 
 // =============================================================================

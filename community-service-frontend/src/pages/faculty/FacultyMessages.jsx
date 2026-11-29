@@ -18,6 +18,7 @@ import { Box, Typography, TextField, Button, Divider, Alert } from "@mui/materia
 
 import FacultySidebar from "./FacultySidebar";
 import SearchField from "../../components/SearchField";
+import { ApproverRoleNote, ApproverNothingYet, isApproverSession } from "../../components/ApproverRole";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 import { formatDate, formatTimestamp } from "../../utils/dates";
 
@@ -108,7 +109,9 @@ export default function FacultyMessages() {
             <SearchField value={search} onChange={setSearch} placeholder="Search opportunities" width="100%" />
           </Box>
 
-          {opportunities.length === 0 ? (
+          {opportunities.length === 0 && isApproverSession() ? (
+            <ApproverNothingYet />
+          ) : opportunities.length === 0 ? (
             <Typography sx={{ color: "#9CA3AF" }}>
               You have no approved or pending opportunities yet.
             </Typography>
@@ -146,6 +149,8 @@ export default function FacultyMessages() {
           <Typography variant="body2" sx={{ color: "#6B7280" }}>
             Everyone registered for the opportunity can read these. Students cannot reply.
           </Typography>
+
+          <ApproverRoleNote page="messages" sx={{ mt: 2 }} />
 
           <Divider sx={{ my: 2 }} />
 

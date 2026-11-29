@@ -47,6 +47,7 @@ import { getSession } from "../../utils/auth";
 import greetingsImg from "./greetings.png";
 import { formatDate, formatTimeRange, formatHours, hasStarted } from "../../utils/dates";
 import SearchField from "../../components/SearchField";
+import { ApproverRoleNote, ApproverNothingYet, isApproverSession } from "../../components/ApproverRole";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 
 // ---------- ICON PICKER ----------
@@ -432,6 +433,9 @@ export default function FacultyDashboard() {
           <Avatar src={greetingsImg} sx={{ width: 96, height: 96 }} />
         </Paper>
 
+        {/* Approvers only: why this page lists only their earlier opportunities */}
+        <ApproverRoleNote page="dashboard" sx={{ mb: 2 }} />
+
         {/* Result of the last withdraw / cancel */}
         {status && (
           <Alert severity={status.type} sx={{ mb: 2 }} onClose={() => setStatus(null)}>
@@ -458,6 +462,8 @@ export default function FacultyDashboard() {
         <Box sx={{ flex: 1, overflow: "auto", pr: 2 }}>
           {loading ? (
             <CircularProgress />
+          ) : isApproverSession() && pending.length + approved.length + rejected.length + cancelled.length === 0 ? (
+            <ApproverNothingYet />
           ) : tabData.length > 0 && currentData.length === 0 ? (
             <Box sx={{ textAlign: "center", py: 6 }}>
               <Typography sx={{ color: "#9CA3AF", fontSize: 16 }}>
