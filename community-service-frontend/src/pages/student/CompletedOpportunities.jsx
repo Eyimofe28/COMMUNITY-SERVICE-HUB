@@ -97,18 +97,21 @@ export default function CompletedOpportunities() {
       {/* LEFT SIDEBAR */}
       <StudentSidebar active="completed" />
 
-      {/* MAIN CONTENT */}
+      {/* MAIN CONTENT - header, progress banner and tabs stay put; only the list
+          below them scrolls (its own scroll area, not the whole page) */}
       <Box
         sx={{
           flex: 1,
           bgcolor: "#fff",
           borderRadius: "30px",
           p: 3.5,
-          overflow: "auto",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
         }}
       >
         {/* PAGE HEADER */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3, flexShrink: 0 }}>
           <Typography variant="h5" sx={{ fontWeight: 700 }}>
             Completed Opportunities
           </Typography>
@@ -132,6 +135,7 @@ export default function CompletedOpportunities() {
             px: 4,
             py: 3,
             mb: 4,
+            flexShrink: 0,
           }}
         >
           <Box>
@@ -201,7 +205,7 @@ export default function CompletedOpportunities() {
         <Tabs
           value={tab}
           onChange={(e, v) => setTab(v)}
-          sx={{ mb: 3 }}
+          sx={{ mb: 2, flexShrink: 0 }}
           textColor="primary"
           indicatorColor="primary"
           // The underline turns golden on the planner tab
@@ -212,6 +216,8 @@ export default function CompletedOpportunities() {
           <Tab label="Plan your hours" sx={{ fontWeight: 600, color: PLAN_GOLD, "&.Mui-selected": { color: PLAN_GOLD } }} />
         </Tabs>
 
+        {/* SCROLL AREA: only this part moves */}
+        <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", pr: 1, pt: 1 }}>
         {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}>
             <CircularProgress />
@@ -382,6 +388,7 @@ export default function CompletedOpportunities() {
             })
           )
         )}
+        </Box>
         </>
         )}
       </Box>
