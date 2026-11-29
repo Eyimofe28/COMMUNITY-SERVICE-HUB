@@ -241,7 +241,7 @@ export default function FacultyAttendance() {
           flex: 1,
           borderRadius: "30px",
           bgcolor: "#ffffff",
-          p: 3.5,
+          p: 4,
           display: "flex",
           gap: 3,
         }}
@@ -323,19 +323,16 @@ export default function FacultyAttendance() {
           sx={{
             flex: 1,
             borderRadius: "20px",
-            p: 3,
+            // Same layout as the Announcements page: heading, approver note, divider
+            p: 0,
             display: "flex",
             flexDirection: "column",
           }}
         >
-          {/* Approvers only: attendance is limited to their own opportunities */}
-          <ApproverRoleNote page="attendance" sx={{ mb: 2 }} />
-
           <Box
             sx={{
               display: "flex",
               justifyContent: "space-between",
-              mb: 2,
               alignItems: "center",
             }}
           >
@@ -357,7 +354,10 @@ export default function FacultyAttendance() {
             </Box>
           </Box>
 
-          <Divider sx={{ mb: 2 }} />
+          {/* Approvers only: attendance is limited to their own opportunities */}
+          <ApproverRoleNote page="attendance" sx={{ mt: 2 }} />
+
+          <Divider sx={{ my: 2 }} />
 
           {/* When attendance can be saved */}
           {selectedOppId && !loadingStudents && attendanceWindow && (
