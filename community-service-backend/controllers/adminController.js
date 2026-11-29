@@ -119,9 +119,10 @@ exports.getAllUsers = async (req, res) => {
     try {
         const { rows } = await db.query(
             `SELECT u."User_ID", u."First_Name", u."Last_Name", u."Email", u."Role", u."Account_Status",
-                    u."Created_At", f."Approver", f."Faculty_Dept"
+                    u."Created_At", f."Approver", f."Faculty_Dept", s."Transfer_Status"
              FROM users u
              LEFT JOIN faculty f ON f."User_ID" = u."User_ID"
+             LEFT JOIN student s ON s."User_ID" = u."User_ID"
              ORDER BY u."Role", u."Last_Name", u."First_Name"`
         );
 

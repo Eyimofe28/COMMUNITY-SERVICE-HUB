@@ -130,7 +130,10 @@ before(async () => {
     }
 
     // Remember the approval switches so they can be restored, then switch them off
-    savedSettings = (await db.query(`SELECT "Key", "Value" FROM app_settings WHERE "Key" LIKE 'require_approval_%'`)).rows;
+    // Approval switches and the hours requirement are changed by tests; restore them afterwards
+    savedSettings = (await db.query(
+        `SELECT "Key", "Value" FROM app_settings WHERE "Key" LIKE 'require_approval_%' OR "Key" LIKE 'required_hours_%'`
+    )).rows;
     await db.query(`UPDATE app_settings SET "Value" = 'false' WHERE "Key" LIKE 'require_approval_%'`);
 
     // A test admin (admins cannot sign up through the API)
@@ -731,6 +734,75 @@ describe("Announcements", () => {
     });
 });
 
+// =============================================================================
+// Service hours requirement (admin-set) and transfer students
+// =============================================================================
+describe("Hours requirement and transfer students", () => {
+    let transfer; // logged-in student who said "transfer" at sign-up
+    const me = async (token) => (await api("GET", "/auth/me", { token })).body;
+
+    before(async () => {
+        const res = await signup("transfer1", "student", { transferStudent: true });
+        assert.equal(res.status, 201, JSON.stringify(res.body));
+        transfer = await login("transfer1");
+    });
+
+    test("the transfer flag must be true or false", async () => {
+        const res = await signup("transferbad", "student", { transferStudent: "yes" });
+        assert.equal(res.status, 400);
+    });
+
+    test("a declared transfer student is pending and keeps the standard requirement", async () => {
+        const body = await me(transfer.token);
+        assert.equal(body.transferStatus, "pending");
+        assert.equal(body.requiredHours, body.requirements.standard);
+        assert.equal((await me(u.student1.token)).transferStatus, "none");
+    });
+
+    test("once an admin confirms, the transfer requirement applies", async () => {
+        const res = await api("PATCH", `/admin/students/${transfer.userId}/transfer`, { token: u.admin.token, body: { status: "confirmed" } });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        const body = await me(transfer.token);
+        assert.equal(body.transferStatus, "confirmed");
+        assert.equal(body.requiredHours, body.requirements.transfer);
+    });
+
+    test("only admins set transfer status or the requirement, with valid values", async () => {
+        assert.equal((await api("PATCH", `/admin/students/${transfer.userId}/transfer`, { token: u.faculty1.token, body: { status: "none" } })).status, 403);
+        assert.equal((await api("PATCH", `/admin/students/${transfer.userId}/transfer`, { token: u.admin.token, body: { status: "pending" } })).status, 400);
+        assert.equal((await api("PUT", "/admin/settings/required-hours", { token: u.student1.token, body: { standard: 50 } })).status, 403);
+        for (const bad of [0, 2.3, 600, "60", null]) {
+            const res = await api("PUT", "/admin/settings/required-hours", { token: u.admin.token, body: { standard: bad } });
+            assert.equal(res.status, 400, `value ${JSON.stringify(bad)}`);
+        }
+    });
+
+    test("a new requirement applies to every student of that type immediately", async () => {
+        const res = await api("PUT", "/admin/settings/required-hours", { token: u.admin.token, body: { standard: 55.5, transfer: 35 } });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.equal(res.body.standard, 55.5);
+        assert.equal(res.body.transfer, 35);
+        assert.ok(res.body.students.transfer >= 1, "counts the confirmed transfer student");
+
+        assert.equal((await me(u.student1.token)).requiredHours, 55.5);
+        assert.equal((await me(transfer.token)).requiredHours, 35);
+
+        const settings = await api("GET", "/admin/settings/required-hours", { token: u.admin.token });
+        assert.deepEqual([settings.body.standard, settings.body.transfer], [55.5, 35]);
+    });
+
+    test("setting a student back to standard uses the standard requirement again", async () => {
+        await api("PATCH", `/admin/students/${transfer.userId}/transfer`, { token: u.admin.token, body: { status: "none" } });
+        const body = await me(transfer.token);
+        assert.equal(body.transferStatus, "none");
+        assert.equal(body.requiredHours, body.requirements.standard);
+    });
+
+    test("the admin user list shows transfer status", async () => {
+        const users = (await api("GET", "/admin/users", { token: u.admin.token })).body.users;
+        assert.equal(users.find((x) => x.User_ID === transfer.userId).Transfer_Status, "none");
+    });
+});
 // =============================================================================
 // Server hardening
 // =============================================================================
