@@ -1,5 +1,6 @@
 // =============================================================================
-// HoursPlanner - "Plan your remaining hours" on the student Service Progress page
+// HoursPlanner - "Plan your remaining hours", the golden third tab of the student
+// Service Progress page (next to Completed and Missed)
 // -----------------------------------------------------------------------------
 // The student enters how many semesters they have left and how many hours they
 // can do per semester; the card shows how many hours per semester they need,
@@ -39,6 +40,8 @@ import { formatHours } from "../utils/dates";
 import { getSession } from "../utils/auth";
 
 const GREEN = "#0B3D2E";
+// Golden yellow accent of the planner (its tab on Service Progress, heading, border)
+export const PLAN_GOLD = "#B7860B";
 
 // Saved plan for this student in this browser (storage can be unavailable)
 const storageKey = () => `hoursPlan:${getSession().userId || "anon"}`;
@@ -96,8 +99,8 @@ export default function HoursPlanner({ completed, upcoming = 0 }) {
   const fromPace = paceEntered ? Math.min(plan.planned, REQUIRED_HOURS - counted) : 0;
 
   return (
-    <Paper elevation={0} sx={{ borderRadius: "24px", border: "1px solid #D1FAE5", p: 3, mb: 4 }}>
-      <Typography variant="h6" sx={{ fontWeight: 700, color: GREEN }}>
+    <Paper elevation={0} sx={{ borderRadius: "24px", border: "1px solid #FDE68A", bgcolor: "#FFFDF5", p: 3, mb: 4 }}>
+      <Typography variant="h6" sx={{ fontWeight: 700, color: PLAN_GOLD }}>
         Plan your remaining hours
       </Typography>
       <Typography variant="body2" sx={{ color: "#6B7280", mb: 2 }}>

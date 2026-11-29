@@ -17,7 +17,7 @@ import StudentSidebar from "./StudentSidebar";
 import { formatDate, formatTimeRange, formatHours, attendanceCorrectableUntil } from "../../utils/dates";
 import SearchField from "../../components/SearchField";
 import LoadError from "../../components/LoadError";
-import HoursPlanner from "../../components/HoursPlanner";
+import HoursPlanner, { PLAN_GOLD } from "../../components/HoursPlanner";
 import { REQUIRED_HOURS, sumHours } from "../../utils/serviceProgress";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
@@ -31,7 +31,7 @@ export default function CompletedOpportunities() {
   const [missed, setMissed] = useState([]);
   // Hours of registered opportunities whose attendance is not recorded yet (planner)
   const [upcomingHours, setUpcomingHours] = useState(0);
-  // 0 = Completed tab, 1 = Missed tab
+  // 0 = Completed tab, 1 = Missed tab, 2 = Plan your hours (golden tab)
   const [tab, setTab] = useState(0);
   const [loading, setLoading] = useState(true);
   // Text in the header search box (L1). Filters the history lists only; the
@@ -196,9 +196,6 @@ export default function CompletedOpportunities() {
 
         </Paper>
 
-        {/* PLANNER: hours needed per semester (utils/serviceProgress.js) */}
-        <HoursPlanner completed={totalHours} upcoming={upcomingHours} />
-
         {/* HISTORY TABS - same pattern as the faculty dashboard. The counts in the
             labels make missed opportunities visible without opening the tab. */}
         <Tabs
@@ -207,15 +204,21 @@ export default function CompletedOpportunities() {
           sx={{ mb: 3 }}
           textColor="primary"
           indicatorColor="primary"
+          // The underline turns golden on the planner tab
+          slotProps={{ indicator: { sx: tab === 2 ? { bgcolor: PLAN_GOLD } : {} } }}
         >
           <Tab label={`Completed (${completed.length})`} sx={{ fontWeight: 600, color: "green" }} />
           <Tab label={`Missed (${missed.length})`} sx={{ fontWeight: 600, color: "red" }} />
+          <Tab label="Plan your hours" sx={{ fontWeight: 600, color: PLAN_GOLD, "&.Mui-selected": { color: PLAN_GOLD } }} />
         </Tabs>
 
         {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}>
             <CircularProgress />
           </Box>
+        ) : tab === 2 ? (
+          /* ---------------- PLAN YOUR HOURS TAB (utils/serviceProgress.js) ---------------- */
+          <HoursPlanner completed={totalHours} upcoming={upcomingHours} />
         ) : tab === 0 ? (
           /* ---------------- COMPLETED TAB ---------------- */
           completed.length === 0 ? (

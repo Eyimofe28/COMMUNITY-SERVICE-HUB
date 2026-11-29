@@ -74,7 +74,7 @@ const STUDENT = [
     q: "How do I plan the hours I have left?",
     a: (
       <P>
-        On Service Progress, use "Plan your remaining hours": choose how many semesters you have left and it
+        On Service Progress, open the "Plan your hours" tab: choose how many semesters you have left and it
         shows the hours you need each semester (remaining hours divided by semesters, rounded up to the next
         half hour). Enter the hours you can do per semester to see whether that pace is enough, and open
         "How this is calculated" to see the maths with your numbers.
