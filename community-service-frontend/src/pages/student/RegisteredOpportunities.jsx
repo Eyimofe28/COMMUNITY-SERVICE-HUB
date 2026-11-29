@@ -95,18 +95,21 @@ export default function RegisteredOpportunities() {
       {/* LEFT NAV */}
       <StudentSidebar active="registered" />
 
-      {/* RIGHT MAIN AREA */}
+      {/* RIGHT MAIN AREA - header and greeting stay put; only the list scrolls
+          (same layout as Service Progress) */}
       <Box
         sx={{
           flex: 1,
           bgcolor: "#fff",
           borderRadius: "30px",
           p: 3.5,
-          overflow: "auto",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
         }}
       >
         {/* Top header */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3, flexShrink: 0 }}>
           <Typography variant="h5" sx={{ fontWeight: 700 }}>
             Registered Opportunities
           </Typography>
@@ -125,7 +128,8 @@ export default function RegisteredOpportunities() {
             alignItems: "center",
             px: 4,
             py: 3,
-            mb: 4,
+            mb: 3,
+            flexShrink: 0,
           }}
         >
           <Box>
@@ -140,7 +144,8 @@ export default function RegisteredOpportunities() {
           <Avatar src={greetingsImg} sx={{ width: 96, height: 96, bgcolor: "#D1FAE5" }} />
         </Paper>
 
-        {/* Registered List */}
+        {/* Registered List - SCROLL AREA: only the list moves */}
+        <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", pr: 1, pt: 1 }}>
         {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", mt: 10 }}>
             <CircularProgress />
@@ -291,6 +296,7 @@ export default function RegisteredOpportunities() {
             );
           })
         )}
+        </Box>
       </Box>
     </Box>
   );

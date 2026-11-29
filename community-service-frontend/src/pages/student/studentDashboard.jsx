@@ -172,14 +172,17 @@ export default function StudentDashboard() {
         </Box>
         </Modal>
 
-      {/* RIGHT: Main content */}
+      {/* RIGHT: Main content - header, greeting and section title stay put;
+          only the opportunity list scrolls (same layout as Service Progress) */}
       <Box
         sx={{
           flex: 1,
           borderRadius: "30px",
           bgcolor: "#ffffff",
           p: 3.5,
-          overflow: "auto",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
         }}
       >
         {/* Top row: greeting + search */}
@@ -189,6 +192,7 @@ export default function StudentDashboard() {
             justifyContent: "space-between",
             mb: 3,
             alignItems: "center",
+            flexShrink: 0,
           }}
         >
           <Typography variant="h5" sx={{ fontWeight: 700, color: "#111827" }}>
@@ -210,6 +214,7 @@ export default function StudentDashboard() {
             px: 4,
             py: 3,
             mb: 4,
+            flexShrink: 0,
           }}
         >
           <Box>
@@ -246,11 +251,13 @@ export default function StudentDashboard() {
         {/* Section title */}
         <Typography
           variant="h6"
-          sx={{ mb: 2.5, fontWeight: 700, color: "#111827" }}
+          sx={{ mb: 1.5, fontWeight: 700, color: "#111827", flexShrink: 0 }}
         >
           Opportunities
         </Typography>
 
+        {/* SCROLL AREA: only the list moves */}
+        <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", pr: 1, pt: 1 }}>
         {loading ? (
           <Box
             sx={{
@@ -437,6 +444,7 @@ export default function StudentDashboard() {
             );
           })
         )}
+        </Box>
       </Box>
     </Box>
   );
