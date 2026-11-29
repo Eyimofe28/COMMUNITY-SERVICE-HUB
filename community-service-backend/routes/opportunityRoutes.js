@@ -35,6 +35,9 @@ router.patch("/:id/cancel", auth, isFacultyOrApprover, opportunityController.can
 // Approver approves an opportunity
 router.patch("/approve/:id", auth, isApprover, opportunityController.approveOpportunity);
 
+// Approver (or admin) takes back their own approval while nobody has registered
+router.patch("/:id/undo-approval", auth, isApprover, opportunityController.undoApproval);
+
 // Students view approved opportunities
 router.get("/approved", auth, isStudent, opportunityController.listApproved);
 

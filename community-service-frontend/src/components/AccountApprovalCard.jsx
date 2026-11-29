@@ -18,7 +18,6 @@ import {
   Paper,
   Typography,
   Button,
-  Alert,
   Stack,
   Divider,
   Tabs,
@@ -34,6 +33,8 @@ import {
 
 import api, { getErrorMessage } from "../api/axios";
 import { formatDate, campusDateOf } from "../utils/dates";
+import LoadError from "./LoadError";
+import { useFeedback } from "./Feedback";
 
 // The two roles that can be switched, with their labels
 const ROLES = [
@@ -52,11 +53,13 @@ export default function AccountApprovalCard() {
   const [loading, setLoading] = useState(true);
   // User_ID being approved/declined right now (disables its buttons), or "all"
   const [busyId, setBusyId] = useState(null);
-  // Result of the last action: { type: "success" | "error", text }
-  const [status, setStatus] = useState(null);
+  // Action results are toasts; a failed load shows an error card with Try again
+  const feedback = useFeedback();
+  const [loadError, setLoadError] = useState("");
 
   // Loads the switches and both account lists
   const loadAll = async () => {
+    setLoadError("");
     try {
       const [s, p, d] = await Promise.all([
         api.get("/admin/settings/approval"),
@@ -67,7 +70,7 @@ export default function AccountApprovalCard() {
       setPending(p.data.accounts || []);
       setDeclined(d.data.accounts || []);
     } catch (err) {
-      setStatus({ type: "error", text: getErrorMessage(err, "Failed to load account approval.") });
+      setLoadError(getErrorMessage(err, "Failed to load account approval."));
     } finally {
       setLoading(false);
     }
@@ -85,10 +88,10 @@ export default function AccountApprovalCard() {
     try {
       const res = await api.put("/admin/settings/approval", { [role]: requireApproval });
       setSettings({ student: res.data.student, faculty: res.data.faculty });
-      setStatus({ type: "success", text: res.data.message });
+      feedback.success(res.data.message);
     } catch (err) {
       setSettings(previous); // put the radios back if saving failed
-      setStatus({ type: "error", text: getErrorMessage(err, "Failed to save the setting.") });
+      feedback.error(getErrorMessage(err, "Failed to save the setting."));
     }
   };
 
@@ -97,9 +100,9 @@ export default function AccountApprovalCard() {
     setBusyId(account.User_ID);
     try {
       const res = await api.patch(`/admin/accounts/${account.User_ID}/${action}`);
-      setStatus({ type: "success", text: res.data.message });
+      feedback.success(res.data.message);
     } catch (err) {
-      setStatus({ type: "error", text: getErrorMessage(err, `Failed to ${action} the account.`) });
+      feedback.error(getErrorMessage(err, `Failed to ${action} the account.`));
     } finally {
       setBusyId(null);
       loadAll();
@@ -111,9 +114,9 @@ export default function AccountApprovalCard() {
     setBusyId("all");
     try {
       const res = await api.post("/admin/accounts/approve-all");
-      setStatus({ type: "success", text: res.data.message });
+      feedback.success(res.data.message);
     } catch (err) {
-      setStatus({ type: "error", text: getErrorMessage(err, "Failed to approve accounts.") });
+      feedback.error(getErrorMessage(err, "Failed to approve accounts."));
     } finally {
       setBusyId(null);
       loadAll();
@@ -133,13 +136,10 @@ export default function AccountApprovalCard() {
         Changes apply to new sign-ups.
       </Typography>
 
-      {status && (
-        <Alert severity={status.type} sx={{ mb: 2 }} onClose={() => setStatus(null)}>
-          {status.text}
-        </Alert>
-      )}
 
-      {loading || !settings ? (
+      {loadError ? (
+        <LoadError message={loadError} onRetry={() => { setLoading(true); loadAll(); }} sx={{ mt: 2 }} />
+      ) : loading || !settings ? (
         <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
           <CircularProgress size={28} />
         </Box>

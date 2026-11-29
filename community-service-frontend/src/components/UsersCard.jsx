@@ -16,7 +16,6 @@ import {
   Box,
   Paper,
   Typography,
-  Alert,
   Stack,
   Divider,
   Tabs,
@@ -31,6 +30,8 @@ import {
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 
 import api, { getErrorMessage } from "../api/axios";
+import LoadError from "./LoadError";
+import { useFeedback } from "./Feedback";
 
 // Role filter tabs: label + which users each tab shows
 const FILTERS = [
@@ -61,15 +62,17 @@ export default function UsersCard() {
   const [search, setSearch] = useState("");
   // User_ID whose Approver switch is being saved (disables that switch)
   const [savingId, setSavingId] = useState(null);
-  // Result of the last action: { type, text }
-  const [status, setStatus] = useState(null);
+  // Action results are toasts; a failed load shows an error card with Try again
+  const feedback = useFeedback();
+  const [loadError, setLoadError] = useState("");
 
   const loadUsers = async () => {
+    setLoadError("");
     try {
       const res = await api.get("/admin/users");
       setUsers(res.data.users || []);
     } catch (err) {
-      setStatus({ type: "error", text: getErrorMessage(err, "Failed to load users.") });
+      setLoadError(getErrorMessage(err, "Failed to load users."));
     } finally {
       setLoading(false);
     }
@@ -85,13 +88,10 @@ export default function UsersCard() {
     setSavingId(user.User_ID);
     try {
       await api.patch(`/admin/faculty/${user.User_ID}/approver`, { approver });
-      setStatus({
-        type: "success",
-        text: `${user.First_Name} ${user.Last_Name} is ${approver ? "now an approver" : "no longer an approver"}.`,
-      });
+      feedback.success(`${user.First_Name} ${user.Last_Name} is ${approver ? "now an approver" : "no longer an approver"}.`);
       await loadUsers();
     } catch (err) {
-      setStatus({ type: "error", text: getErrorMessage(err, "Failed to update approver status.") });
+      feedback.error(getErrorMessage(err, "Failed to update approver status."));
     } finally {
       setSavingId(null);
     }
@@ -136,11 +136,6 @@ export default function UsersCard() {
         />
       </Box>
 
-      {status && (
-        <Alert severity={status.type} sx={{ mt: 2 }} onClose={() => setStatus(null)}>
-          {status.text}
-        </Alert>
-      )}
 
       <Tabs value={filter} onChange={(e, v) => setFilter(v)} variant="scrollable" sx={{ mt: 1 }}>
         {FILTERS.map((f) => (
@@ -152,7 +147,9 @@ export default function UsersCard() {
         ))}
       </Tabs>
 
-      {loading ? (
+      {loadError ? (
+        <LoadError message={loadError} onRetry={() => { setLoading(true); loadUsers(); }} sx={{ mt: 2 }} />
+      ) : loading ? (
         <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
           <CircularProgress size={28} />
         </Box>

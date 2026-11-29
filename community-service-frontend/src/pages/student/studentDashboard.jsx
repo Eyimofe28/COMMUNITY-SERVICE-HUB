@@ -1,5 +1,5 @@
 // src/pages/StudentDashboard.jsx
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import api, { getErrorMessage } from "../../api/axios";
 import {
   Box,
@@ -12,15 +12,8 @@ import {
   CircularProgress,
 } from "@mui/material";
 
-import SchoolRoundedIcon from "@mui/icons-material/SchoolRounded";
 import SearchField from "../../components/SearchField";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
-
-import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
-import CleaningServicesRoundedIcon from "@mui/icons-material/CleaningServicesRounded";
-import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
-import VolunteerActivismRoundedIcon from "@mui/icons-material/VolunteerActivismRounded";
-import WorkOutlineRoundedIcon from "@mui/icons-material/WorkOutlineRounded";
 
 // adjust this import path to where you put greetings.jpg
 import greetingsImg from "./greetings.png";
@@ -28,32 +21,10 @@ import StudentSidebar from "./StudentSidebar";
 
 import Modal from "@mui/material/Modal";
 import { formatDate, formatTimeRange, formatHours } from "../../utils/dates";
-
-
-function getIconForCategory(category) {
-  // For now your DB doesn’t have category – this safely falls back to a default.
-  const normalized = (category || "").toLowerCase();
-
-  if (normalized.includes("build") || normalized.includes("campus")) {
-    return <ApartmentRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  }
-  if (normalized.includes("clean") || normalized.includes("cleanup")) {
-    return <CleaningServicesRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  }
-  if (normalized.includes("tutor") || normalized.includes("academic")) {
-    return <SchoolOutlinedIcon sx={{ color: "#0B3D2E" }} />;
-  }
-  if (normalized.includes("community") || normalized.includes("volunteer")) {
-    return <VolunteerActivismRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  }
-  // extra suggestion: professional / office-type opportunity
-  if (normalized.includes("office") || normalized.includes("admin")) {
-    return <WorkOutlineRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  }
-
-  // default icon
-  return <SchoolRoundedIcon sx={{ color: "#0B3D2E" }} />;
-}
+import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
+import LoadError from "../../components/LoadError";
+import { useFeedback } from "../../components/Feedback";
+import { typeLabel } from "../../utils/opportunityTypes";
 
 export default function StudentDashboard() {
   const [opportunities, setOpportunities] = useState([]);
@@ -67,11 +38,10 @@ export default function StudentDashboard() {
   const token = localStorage.getItem("token");
   const firstName = localStorage.getItem("firstName") || "Student";
   const [showModal, setShowModal] = useState(false);
+  const feedback = useFeedback();
 
-
-  // ---- Fetch approved opportunities ----
-  useEffect(() => {
-  const fetchData = async () => {
+  // ---- Fetch approved opportunities (also used by "Try again") ----
+  const fetchData = useCallback(async () => {
     setLoading(true);
     setError("");
 
@@ -102,18 +72,15 @@ export default function StudentDashboard() {
       setOpportunities(filtered);
 
     } catch (err) {
-      console.error("Fetch opportunities error:", err);
-      setError(
-        err.response?.data?.message || "Failed to load opportunities."
-      );
+      setError(getErrorMessage(err, "Failed to load opportunities."));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  if (token) fetchData();
-}, [token]);
-
+  useEffect(() => {
+    if (token) fetchData();
+  }, [token, fetchData]);
 
   // ---- Register for an opportunity ----
   const handleRegister = async (opportunityId) => {
@@ -137,7 +104,6 @@ export default function StudentDashboard() {
     setShowModal(true);
 
   } catch (err) {
-    console.error("Register error:", err);
     // 409 = it filled up since the list was loaded: show it as full
     if (err.response?.status === 409) {
       setOpportunities(prev =>
@@ -146,7 +112,7 @@ export default function StudentDashboard() {
         )
       );
     }
-    alert(getErrorMessage(err, "Failed to register."));
+    feedback.error(getErrorMessage(err, "Failed to register."));
   } finally {
     setRegisteringId(null);
   }
@@ -205,7 +171,6 @@ export default function StudentDashboard() {
             </Button>
         </Box>
         </Modal>
-
 
       {/* RIGHT: Main content */}
       <Box
@@ -297,9 +262,7 @@ export default function StudentDashboard() {
             <CircularProgress />
           </Box>
         ) : error ? (
-          <Typography color="error" sx={{ mt: 2 }}>
-            {error}
-          </Typography>
+          <LoadError message={error} onRetry={fetchData} />
         ) : opportunities.length === 0 ? (
           <Typography sx={{ mt: 2, color: "#6B7280" }}>
             🎉 You have registered for all available opportunities.  
@@ -367,7 +330,7 @@ export default function StudentDashboard() {
                         justifyContent: "center",
                       }}
                     >
-                      {getIconForCategory(opp.Category || opp.Title)}
+                      <OpportunityTypeIcon type={opp.Type} />
                     </Box>
 
                     <Box>
@@ -380,7 +343,7 @@ export default function StudentDashboard() {
                         variant="body2"
                         sx={{ color: "#6B7280" }}
                       >
-                        By {opp.Person_In_Charge || "Faculty"}
+                        By {opp.Person_In_Charge || "Faculty"} • {typeLabel(opp.Type)}
                       </Typography>
                     </Box>
                   </Box>

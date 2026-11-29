@@ -32,15 +32,17 @@ export const isApproverSession = () => getSession().role === "approver";
 // Shared with the Help & FAQ section on the Settings page (one source of text)
 export const APPROVER_CAN = [
   "Approve or reject the pending opportunities other faculty members submit. Students only ever see approved ones.",
+  "Check the details before approving, including that the type matches the work (it sets the icon students see).",
   "Give a reason when you reject, so the faculty member can fix and resubmit it.",
   "Look back at the opportunities you approved or rejected (tabs below).",
+  "Undo an approval you made by mistake, as long as no students have registered and it hasn't started.",
   "Keep managing opportunities you created before becoming an approver: edit, withdraw or cancel them, post announcements and take attendance.",
 ];
 
 export const APPROVER_CANNOT = [
   "Create new opportunities. Faculty members do that.",
   "Review your own opportunities. Another approver or an administrator does.",
-  "Change a decision once it is made.",
+  "Change a decision once students have registered (an administrator can cancel the opportunity instead). Rejections can't be undone, but the faculty member can fix and resubmit.",
   "Approve an opportunity after its start time has passed (you can still reject it to clear it from the queue).",
   "See other faculty members' announcements, registered students or attendance.",
 ];

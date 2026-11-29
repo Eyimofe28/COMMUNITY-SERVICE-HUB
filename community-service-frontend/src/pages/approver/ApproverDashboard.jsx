@@ -9,15 +9,10 @@ import {
   Divider,
   Tabs,
   Tab,
-  Alert,
   Avatar,
 } from "@mui/material";
 
 import FactCheckRoundedIcon from "@mui/icons-material/FactCheckRounded";
-import VolunteerActivismRoundedIcon from "@mui/icons-material/VolunteerActivismRounded";
-import CleaningServicesRoundedIcon from "@mui/icons-material/CleaningServicesRounded";
-import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
-import SchoolIcon from "@mui/icons-material/School";
 
 import Dialog from "@mui/material/Dialog";
 import DialogTitle from "@mui/material/DialogTitle";
@@ -28,39 +23,50 @@ import FacultySidebar from "../faculty/FacultySidebar";
 import { formatDate, formatTimeRange, hasStarted } from "../../utils/dates";
 import { getErrorMessage } from "../../api/axios";
 import SearchField from "../../components/SearchField";
+import LoadError from "../../components/LoadError";
+import { useFeedback } from "../../components/Feedback";
 import { ApproverRoleCard } from "../../components/ApproverRole";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
+import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
+import { typeLabel } from "../../utils/opportunityTypes";
 
 export default function ApproverDashboard() {
   const firstName = localStorage.getItem("firstName") || "Approver";
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
+  // Approval being undone (confirmation dialog), and whether the request is running
+  const [undoTarget, setUndoTarget] = useState(null);
+  const [undoing, setUndoing] = useState(false);
   const [selectedOpp, setSelectedOpp] = useState(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [rejected, setRejected] = useState([]);
-
 
   const [pending, setPending] = useState([]);
   const [approved, setApproved] = useState([]);
   const [tab, setTab] = useState(0);
   // Text in the header search box (L1); filters the list in every tab
   const [search, setSearch] = useState("");
-  // Result of the last approve/reject, shown above the tabs
-  const [status, setStatus] = useState(null);
+  // Approve / reject results are toasts; a list that fails to load shows an
+  // error card in its tab: { pending, approved, rejected } -> message or ""
+  const feedback = useFeedback();
+  const [loadErrors, setLoadErrors] = useState({ pending: "", approved: "", rejected: "" });
+  const setLoadError = (list, message) => setLoadErrors((prev) => ({ ...prev, [list]: message }));
 
   // Get Pending opportunities
   const loadPending = async () => {
+    setLoadError("pending", "");
     try {
       const res = await api.get(
         "/opportunity/pending"
       );
       setPending(res.data.pending || []);
     } catch (err) {
-      console.error("Pending Load Error:", err);
+      setLoadError("pending", getErrorMessage(err, "Failed to load pending opportunities."));
     }
   };
 
   // Get Approved opportunities
   const loadApproved = async () => {
+    setLoadError("approved", "");
     try {
       const res = await api.get(
             "/opportunity/approved-by-me"
@@ -68,28 +74,29 @@ export default function ApproverDashboard() {
 
       setApproved(res.data.approved || []);
     } catch (err) {
-      console.error("Approved Load Error:", err);
+      setLoadError("approved", getErrorMessage(err, "Failed to load the opportunities you approved."));
     }
   };
     // Get Rejected opportunities
     const loadRejected = async () => {
+    setLoadError("rejected", "");
     try {
         const res = await api.get(
         "/opportunity/rejected-by-me"
         );
         setRejected(res.data.rejected || []);
     } catch (err) {
-        console.error("Rejected Load Error:", err);
+        setLoadError("rejected", getErrorMessage(err, "Failed to load the opportunities you rejected."));
     }
     };
 
+    // Load the three lists once when the page opens (actions reload them)
     useEffect(() => {
     loadPending();
     loadApproved();
     loadRejected();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
-
-
 
   const reject = async () => {
     if (!selectedOpp) return;
@@ -99,9 +106,9 @@ export default function ApproverDashboard() {
         `/opportunity/approve/${selectedOpp.Opportunity_ID}`,
         { status: "Rejected", rejectionReason }
         );
-        setStatus({ type: "success", text: `"${selectedOpp.Title}" was rejected.` });
+        feedback.success(`"${selectedOpp.Title}" was rejected.`);
     } catch (err) {
-        setStatus({ type: "error", text: getErrorMessage(err, "Failed to reject the opportunity.") });
+        feedback.error(getErrorMessage(err, "Failed to reject the opportunity."));
     } finally {
         setRejectModalOpen(false);
         setRejectionReason("");
@@ -113,6 +120,23 @@ export default function ApproverDashboard() {
     }
     };
 
+  // Undo a mistaken approval: only while no student has registered and before it
+  // starts (the server checks again). It goes back to the pending queue.
+  const undoApproval = async () => {
+    const opp = undoTarget;
+    setUndoing(true);
+    try {
+      const res = await api.patch(`/opportunity/${opp.Opportunity_ID}/undo-approval`);
+      feedback.success(res.data.message);
+    } catch (err) {
+      feedback.error(getErrorMessage(err, "Failed to undo the approval."));
+    } finally {
+      setUndoing(false);
+      setUndoTarget(null);
+      loadPending();
+      loadApproved();
+    }
+  };
 
   const approve = async (opp) => {
     try {
@@ -120,22 +144,13 @@ export default function ApproverDashboard() {
         `/opportunity/approve/${opp.Opportunity_ID}`,
         { status: "Approved" }
       );
-      setStatus({ type: "success", text: `"${opp.Title}" was approved.` });
+      feedback.success(`"${opp.Title}" was approved.`);
     } catch (err) {
-      setStatus({ type: "error", text: getErrorMessage(err, "Failed to approve the opportunity.") });
+      feedback.error(getErrorMessage(err, "Failed to approve the opportunity."));
     } finally {
       loadPending();
       loadApproved();
     }
-  };
-
-  const getIcon = (title) => {
-    const t = title.toLowerCase();
-    if (t.includes("build")) return <ApartmentRoundedIcon sx={{ color: "#0B3D2E" }} />;
-    if (t.includes("clean")) return <CleaningServicesRoundedIcon sx={{ color: "#0B3D2E" }} />;
-    if (t.includes("tutor") || t.includes("school"))
-      return <SchoolIcon sx={{ color: "#0B3D2E" }} />;
-    return <VolunteerActivismRoundedIcon sx={{ color: "#0B3D2E" }} />;
   };
 
   // Each tab's list narrowed by the search box (all of it when the box is empty)
@@ -195,12 +210,6 @@ export default function ApproverDashboard() {
         {/* What approvers can and can't do (collapsible) */}
         <ApproverRoleCard />
 
-        {/* Result of the last approve / reject */}
-        {status && (
-          <Alert severity={status.type} sx={{ mt: 3, flexShrink: 0 }} onClose={() => setStatus(null)}>
-            {status.text}
-          </Alert>
-        )}
 
         {/* NAV TABS */}
         <Tabs
@@ -225,7 +234,9 @@ export default function ApproverDashboard() {
           {/* TAB CONTENT */}
           {tab === 0 && (
             <>
-              {pending.length === 0 ? (
+              {loadErrors.pending ? (
+                <LoadError message={loadErrors.pending} onRetry={loadPending} sx={{ mt: 2 }} />
+              ) : pending.length === 0 ? (
                 <Typography sx={{ color: "#6B7280", mt: 2 }}>
                   No pending opportunities.
                 </Typography>
@@ -256,7 +267,7 @@ export default function ApproverDashboard() {
                             alignItems: "center",
                           }}
                         >
-                          {getIcon(o.Title)}
+                          <OpportunityTypeIcon type={o.Type} />
                         </Box>
 
                         <Box>
@@ -267,7 +278,7 @@ export default function ApproverDashboard() {
                             {formatDate(o.Date)} • {formatTimeRange(o.Start_Time, o.End_Time)}
                           </Typography>
                           <Typography sx={{ color: "#4B5563", fontSize: "14px" }}>
-                            Created by: {o.Person_In_Charge}
+                            Created by: {o.Person_In_Charge} • {typeLabel(o.Type)}
                           </Typography>
 
                         </Box>
@@ -324,7 +335,9 @@ export default function ApproverDashboard() {
 
           {tab === 1 && (
             <>
-              {approved.length === 0 ? (
+              {loadErrors.approved ? (
+                <LoadError message={loadErrors.approved} onRetry={loadApproved} sx={{ mt: 2 }} />
+              ) : approved.length === 0 ? (
                 <Typography sx={{ color: "#6B7280", mt: 2 }}>
                   No approved opportunities yet.
                 </Typography>
@@ -355,7 +368,7 @@ export default function ApproverDashboard() {
                             alignItems: "center",
                           }}
                         >
-                          {getIcon(o.Title)}
+                          <OpportunityTypeIcon type={o.Type} />
                         </Box>
 
                         <Box>
@@ -366,7 +379,7 @@ export default function ApproverDashboard() {
                             {formatDate(o.Date)} • {formatTimeRange(o.Start_Time, o.End_Time)}
                           </Typography>
                           <Typography sx={{ color: "#4B5563", fontSize: "14px" }}>
-                            Created by: {o.Person_In_Charge}
+                            Created by: {o.Person_In_Charge} • {typeLabel(o.Type)}
                           </Typography>
 
                         </Box>
@@ -381,6 +394,24 @@ export default function ApproverDashboard() {
                     <Divider sx={{ my: 2 }} />
 
                     <Typography>{o.Description}</Typography>
+
+                    {/* Undo: only while nobody has registered and before the start */}
+                    <Box sx={{ mt: 2, display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 2 }}>
+                      {hasStarted(o.Date, o.Start_Time) ? null : (o.Registered_Count ?? 0) === 0 ? (
+                        <Button
+                          variant="outlined"
+                          onClick={() => setUndoTarget(o)}
+                          sx={{ textTransform: "none", fontWeight: 600, borderRadius: "10px" }}
+                        >
+                          Undo approval
+                        </Button>
+                      ) : (
+                        <Typography variant="body2" sx={{ color: "#6B7280" }}>
+                          {o.Registered_Count} student{o.Registered_Count === 1 ? " has" : "s have"} registered, so this
+                          approval can't be undone. An administrator can cancel it if needed.
+                        </Typography>
+                      )}
+                    </Box>
                   </Paper>
                 ))
               )}
@@ -389,7 +420,9 @@ export default function ApproverDashboard() {
 
           {tab === 2 && (
             <>
-              {rejected.length === 0 ? (
+              {loadErrors.rejected ? (
+                <LoadError message={loadErrors.rejected} onRetry={loadRejected} sx={{ mt: 2 }} />
+              ) : rejected.length === 0 ? (
                 <Typography sx={{ color: "#6B7280", mt: 2 }}>
                   No rejected opportunities yet.
                 </Typography>
@@ -419,7 +452,7 @@ export default function ApproverDashboard() {
                             alignItems: "center",
                           }}
                         >
-                          {getIcon(o.Title)}
+                          <OpportunityTypeIcon type={o.Type} />
                         </Box>
 
                         <Box>
@@ -430,7 +463,7 @@ export default function ApproverDashboard() {
                             {formatDate(o.Date)} • {formatTimeRange(o.Start_Time, o.End_Time)}
                           </Typography>
                           <Typography sx={{ color: "#4B5563", fontSize: "14px" }}>
-                            Created by: {o.Person_In_Charge}
+                            Created by: {o.Person_In_Charge} • {typeLabel(o.Type)}
                           </Typography>
 
                         </Box>
@@ -451,6 +484,23 @@ export default function ApproverDashboard() {
             </>
           )}
         </Box>
+
+        {/* UNDO APPROVAL CONFIRMATION */}
+        <Dialog open={Boolean(undoTarget)} onClose={() => !undoing && setUndoTarget(null)} maxWidth="sm" fullWidth>
+          <DialogTitle>Undo this approval?</DialogTitle>
+          <DialogContent>
+            <Typography>
+              "{undoTarget?.Title}" will go back to the pending queue and disappear from students' lists until
+              it is approved again. No students have registered yet, so nobody is affected.
+            </Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setUndoTarget(null)} disabled={undoing}>Keep it approved</Button>
+            <Button variant="contained" onClick={undoApproval} disabled={undoing} sx={{ bgcolor: "#0B3D2E" }}>
+              {undoing ? "Undoing..." : "Undo approval"}
+            </Button>
+          </DialogActions>
+        </Dialog>
 
         {/* REJECTION MODAL */}
         <Dialog open={rejectModalOpen} onClose={() => setRejectModalOpen(false)}>

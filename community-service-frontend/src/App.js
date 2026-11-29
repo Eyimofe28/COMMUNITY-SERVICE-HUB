@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ThemeProvider } from "@mui/material";
 import theme from "./theme/theme";
 import ProtectedRoute from "./utils/ProtectedRoute";
+import { FeedbackProvider } from "./components/Feedback";
 
 import Splash from "./pages/auth/Splash";
 import Welcome from "./pages/auth/Welcome";
@@ -30,6 +31,8 @@ const only = (roles, page) => <ProtectedRoute roles={roles}>{page}</ProtectedRou
 function App() {
   return (
     <ThemeProvider theme={theme}>
+      {/* Toast messages for action results on every page (components/Feedback.jsx) */}
+      <FeedbackProvider>
       {/* PUBLIC_URL is "" locally and e.g. "/~username" when built for the school server */}
       <BrowserRouter basename={process.env.PUBLIC_URL}>
         <Routes>
@@ -68,6 +71,7 @@ function App() {
           <Route path="*" element={<Navigate to="/welcome" replace />} />
         </Routes>
       </BrowserRouter>
+      </FeedbackProvider>
     </ThemeProvider>
   );
 }

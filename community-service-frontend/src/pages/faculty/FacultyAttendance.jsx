@@ -10,7 +10,7 @@
 //     student's total from their attendance records
 // =============================================================================
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import api, { getErrorMessage } from "../../api/axios";
 
 import {
@@ -31,11 +31,12 @@ import {
 } from "@mui/material";
 
 import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
-import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 
 import FacultySidebar from "./FacultySidebar";
 import { formatDate } from "../../utils/dates";
 import SearchField from "../../components/SearchField";
+import LoadError from "../../components/LoadError";
+import { useFeedback } from "../../components/Feedback";
 import { ApproverRoleNote, ApproverNothingYet, isApproverSession } from "../../components/ApproverRole";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 
@@ -83,19 +84,21 @@ export default function FacultyAttendance() {
 
   const [attendanceMap, setAttendanceMap] = useState({});
   const [saving, setSaving] = useState(false);
-  const [errorText, setErrorText] = useState("");
+  // Load failures are shown where the list would be; save results are toasts
+  const [oppsError, setOppsError] = useState("");
+  const [studentsError, setStudentsError] = useState("");
+  const feedback = useFeedback();
 
   const [openConfirm, setOpenConfirm] = useState(false);
-  const [openSuccess, setOpenSuccess] = useState(false);
 
   const canEdit = Boolean(attendanceWindow?.open);
 
   // ---------------------------------------------------
   // 1. Load approved opportunities
   // ---------------------------------------------------
-  useEffect(() => {
-    const fetchSubmissions = async () => {
+  const fetchSubmissions = useCallback(async () => {
       setLoadingOpps(true);
+      setOppsError("");
       try {
         const res = await api.get("/opportunity/my-submissions");
 
@@ -108,21 +111,22 @@ export default function FacultyAttendance() {
           setSelectedOppId(approved[0].Opportunity_ID);
         }
       } catch (err) {
-        console.error("Load submissions error:", err);
+        setOppsError(getErrorMessage(err, "Failed to load your opportunities."));
       } finally {
         setLoadingOpps(false);
       }
-    };
+  }, []);
 
+  useEffect(() => {
     if (token) fetchSubmissions();
-  }, [token]);
+  }, [token, fetchSubmissions]);
 
   // ---------------------------------------------------
   // 2. Load registered students + attendance window
   // ---------------------------------------------------
   const loadStudents = async (opportunityId) => {
     setLoadingStudents(true);
-    setErrorText("");
+    setStudentsError("");
 
     try {
       const res = await api.get(`/opportunity/${opportunityId}/registrations`);
@@ -146,9 +150,8 @@ export default function FacultyAttendance() {
 
       setAttendanceMap(initial);
     } catch (err) {
-      console.error("Load registrations error:", err);
       setStudents([]);
-      setErrorText(getErrorMessage(err, "Failed to load registered students."));
+      setStudentsError(getErrorMessage(err, "Failed to load registered students."));
     } finally {
       setLoadingStudents(false);
     }
@@ -200,7 +203,6 @@ export default function FacultyAttendance() {
   const confirmSaveAttendance = async () => {
     setOpenConfirm(false);
     setSaving(true);
-    setErrorText("");
 
     try {
       const payload = Object.entries(attendanceMap).map(
@@ -214,10 +216,9 @@ export default function FacultyAttendance() {
       await api.post(`/opportunity/${selectedOppId}/attendance`, { attendance: payload });
 
       setHasRecords(true);
-      setOpenSuccess(true);
+      feedback.success("Attendance saved. Students' service hours are up to date.");
     } catch (err) {
-      console.error("Submit attendance error:", err);
-      setErrorText(getErrorMessage(err, "Failed to save attendance. Nothing was saved."));
+      feedback.error(getErrorMessage(err, "Failed to save attendance. Nothing was saved."));
     } finally {
       setSaving(false);
     }
@@ -267,6 +268,8 @@ export default function FacultyAttendance() {
             <Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
               <CircularProgress size={24} />
             </Box>
+          ) : oppsError ? (
+            <LoadError message={oppsError} onRetry={fetchSubmissions} />
           ) : opps.length === 0 && isApproverSession() ? (
             <ApproverNothingYet message="You don't have any approved opportunities of your own." />
           ) : opps.length === 0 ? (
@@ -336,12 +339,6 @@ export default function FacultyAttendance() {
             </Alert>
           )}
 
-          {errorText && (
-            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setErrorText("")}>
-              {errorText}
-            </Alert>
-          )}
-
           {!selectedOppId ? (
             <Typography sx={{ color: "#6B7280", mt: 2 }}>
               Select an opportunity to take attendance.
@@ -350,6 +347,8 @@ export default function FacultyAttendance() {
             <Box sx={{ display: "flex", justifyContent: "center", mt: 4 }}>
               <CircularProgress size={28} />
             </Box>
+          ) : studentsError ? (
+            <LoadError message={studentsError} onRetry={() => loadStudents(selectedOppId)} />
           ) : students.length === 0 ? (
             <Typography sx={{ color: "#6B7280", mt: 2 }}>
               No students have registered for this opportunity yet.
@@ -474,30 +473,6 @@ export default function FacultyAttendance() {
             </Box>
           </Modal>
 
-          {/* SUCCESS MODAL */}
-          <Modal open={openSuccess} onClose={() => setOpenSuccess(false)}>
-            <Box sx={modalStyle}>
-              <CheckCircleRoundedIcon
-                sx={{ fontSize: 56, color: "#166534", mb: 2 }}
-              />
-
-              <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
-                Attendance Saved!
-              </Typography>
-
-              <Typography sx={{ color: "#4B5563", mb: 4 }}>
-                Attendance has been saved and students&apos; service hours are up to date.
-              </Typography>
-
-              <Button
-                variant="contained"
-                sx={{ bgcolor: "#0B3D2E", px: 4 }}
-                onClick={() => setOpenSuccess(false)}
-              >
-                Okay, Got It
-              </Button>
-            </Box>
-          </Modal>
         </Paper>
       </Box>
     </Box>

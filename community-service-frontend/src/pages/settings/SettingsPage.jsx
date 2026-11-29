@@ -20,7 +20,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Box, Paper, Typography, Stack, CircularProgress, Alert, Avatar, Chip, IconButton, Button } from "@mui/material";
+import { Box, Paper, Typography, Stack, CircularProgress, Avatar, Chip, IconButton, Button } from "@mui/material";
 import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
@@ -33,6 +33,7 @@ import { campusDateOf, formatDate } from "../../utils/dates";
 import StudentSidebar from "../student/StudentSidebar";
 import FacultySidebar from "../faculty/FacultySidebar";
 import ChangePasswordCard from "../../components/ChangePasswordCard";
+import LoadError from "../../components/LoadError";
 import HelpFaq from "../../components/HelpFaq";
 
 // How each role is described on the page
@@ -105,12 +106,18 @@ export default function SettingsPage() {
   const [step, setStep] = useState(() => stepFromHash(location.hash));
   const [direction, setDirection] = useState(1);
 
-  useEffect(() => {
+  // Account details (also used by "Try again")
+  const loadAccount = useCallback(() => {
+    setError("");
     api
       .get("/auth/me")
       .then((res) => setAccount(res.data))
       .catch((err) => setError(getErrorMessage(err, "Failed to load your account.")));
   }, []);
+
+  useEffect(() => {
+    loadAccount();
+  }, [loadAccount]);
 
   // A link to /settings#help (or #password) opens that card
   useEffect(() => {
@@ -149,7 +156,7 @@ export default function SettingsPage() {
 
   // ---- Card contents ----
   const accountCard = !account ? (
-    error ? <Alert severity="error">{error}</Alert> : <CircularProgress size={24} />
+    error ? <LoadError message={error} onRetry={loadAccount} /> : <CircularProgress size={24} />
   ) : (
     <>
       <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 3 }}>

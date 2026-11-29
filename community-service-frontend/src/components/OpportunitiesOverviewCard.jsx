@@ -17,7 +17,6 @@ import {
   Paper,
   Typography,
   Button,
-  Alert,
   Stack,
   Divider,
   Tabs,
@@ -33,6 +32,8 @@ import {
 
 import api, { getErrorMessage } from "../api/axios";
 import { formatDate, formatTimeRange, formatHours, hasStarted } from "../utils/dates";
+import LoadError from "./LoadError";
+import { useFeedback } from "./Feedback";
 
 // Tabs: label + which Approval_Status it shows (null = all)
 const TABS = [
@@ -62,16 +63,20 @@ export default function OpportunitiesOverviewCard() {
   const [busyId, setBusyId] = useState(null);
   // Opportunity being rejected (opens the reason dialog) and the typed reason
   const [rejectTarget, setRejectTarget] = useState(null);
+  // Approved opportunity being cancelled by the office (opens the reason dialog)
+  const [cancelTarget, setCancelTarget] = useState(null);
   const [reason, setReason] = useState("");
-  // Result of the last action: { type, text }
-  const [status, setStatus] = useState(null);
+  // Action results are toasts; a failed load shows an error card with Try again
+  const feedback = useFeedback();
+  const [loadError, setLoadError] = useState("");
 
   const loadOpportunities = async () => {
+    setLoadError("");
     try {
       const res = await api.get("/admin/opportunities");
       setOpportunities(res.data.opportunities || []);
     } catch (err) {
-      setStatus({ type: "error", text: getErrorMessage(err, "Failed to load opportunities.") });
+      setLoadError(getErrorMessage(err, "Failed to load opportunities."));
     } finally {
       setLoading(false);
     }
@@ -82,20 +87,25 @@ export default function OpportunitiesOverviewCard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Approve, or reject with the typed reason; then refresh
+  // Approve, reject (with the typed reason) or cancel an approved one (with the
+  // typed reason, shown to registered students); then refresh
   const decide = async (opp, action) => {
     setBusyId(opp.Opportunity_ID);
     try {
+      const id = opp.Opportunity_ID;
       const res =
         action === "approve"
-          ? await api.patch(`/admin/opportunity/${opp.Opportunity_ID}/approve`)
-          : await api.patch(`/admin/opportunity/${opp.Opportunity_ID}/reject`, { reason });
-      setStatus({ type: "success", text: `"${opp.Title}": ${res.data.message}` });
+          ? await api.patch(`/admin/opportunity/${id}/approve`)
+          : action === "reject"
+          ? await api.patch(`/admin/opportunity/${id}/reject`, { reason })
+          : await api.patch(`/admin/opportunity/${id}/cancel`, { reason });
+      feedback.success(action === "cancel" ? res.data.message : `"${opp.Title}": ${res.data.message}`);
     } catch (err) {
-      setStatus({ type: "error", text: getErrorMessage(err, `Failed to ${action} the opportunity.`) });
+      feedback.error(getErrorMessage(err, `Failed to ${action} the opportunity.`));
     } finally {
       setBusyId(null);
       setRejectTarget(null);
+      setCancelTarget(null);
       setReason("");
       loadOpportunities();
     }
@@ -117,11 +127,6 @@ export default function OpportunitiesOverviewCard() {
         Every opportunity in the system. You can approve or reject pending ones.
       </Typography>
 
-      {status && (
-        <Alert severity={status.type} sx={{ mt: 2 }} onClose={() => setStatus(null)}>
-          {status.text}
-        </Alert>
-      )}
 
       <Tabs value={tab} onChange={(e, v) => setTab(v)} sx={{ mt: 1 }}>
         {TABS.map((t) => (
@@ -129,7 +134,9 @@ export default function OpportunitiesOverviewCard() {
         ))}
       </Tabs>
 
-      {loading ? (
+      {loadError ? (
+        <LoadError message={loadError} onRetry={() => { setLoading(true); loadOpportunities(); }} sx={{ mt: 2 }} />
+      ) : loading ? (
         <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
           <CircularProgress size={28} />
         </Box>
@@ -198,6 +205,19 @@ export default function OpportunitiesOverviewCard() {
                         </Button>
                       </Stack>
                     )}
+                    {/* The office can cancel an approved opportunity before it starts */}
+                    {o.Approval_Status === "Approved" && !started && (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="error"
+                        disabled={busyId !== null}
+                        onClick={() => setCancelTarget(o)}
+                        sx={{ textTransform: "none" }}
+                      >
+                        Cancel opportunity
+                      </Button>
+                    )}
                     {o.Approval_Status === "Pending" && started && (
                       <Typography variant="caption" sx={{ color: "#B91C1C" }}>
                         Start time passed - can only be rejected
@@ -210,6 +230,38 @@ export default function OpportunitiesOverviewCard() {
           })}
         </Stack>
       )}
+
+      {/* CANCEL DIALOG (office) - a reason is required; registered students see it */}
+      <Dialog open={!!cancelTarget} onClose={() => busyId === null && setCancelTarget(null)} fullWidth maxWidth="sm">
+        <DialogTitle>Cancel "{cancelTarget?.Title}"?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ color: "#4B5563", mb: 1 }}>
+            {cancelTarget?.Registered_Count
+              ? `${cancelTarget.Registered_Count} registered student${cancelTarget.Registered_Count === 1 ? "" : "s"} will see it as cancelled by the Community Service office, with your reason.`
+              : "No students have registered yet. The faculty member will see it as cancelled by the office."}
+          </Typography>
+          <TextField
+            fullWidth
+            multiline
+            rows={3}
+            placeholder="Reason (3-500 characters, shown to students and the faculty member)"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            sx={{ mt: 1 }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCancelTarget(null)} disabled={busyId !== null}>Keep it</Button>
+          <Button
+            variant="contained"
+            color="error"
+            disabled={reason.trim().length < 3 || reason.trim().length > 500 || busyId !== null}
+            onClick={() => decide(cancelTarget, "cancel")}
+          >
+            Cancel opportunity
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {/* REJECT DIALOG - a reason is required */}
       <Dialog open={!!rejectTarget} onClose={() => setRejectTarget(null)} fullWidth maxWidth="sm">

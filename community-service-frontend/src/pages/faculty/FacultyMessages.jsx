@@ -12,12 +12,14 @@
 // API: GET /opportunity/my-submissions, GET/POST /communication/:opportunityId
 // =============================================================================
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import api, { getErrorMessage } from "../../api/axios";
-import { Box, Typography, TextField, Button, Divider, Alert } from "@mui/material";
+import { Box, Typography, TextField, Button, Divider } from "@mui/material";
 
 import FacultySidebar from "./FacultySidebar";
 import SearchField from "../../components/SearchField";
+import LoadError from "../../components/LoadError";
+import { useFeedback } from "../../components/Feedback";
 import { ApproverRoleNote, ApproverNothingYet, isApproverSession } from "../../components/ApproverRole";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 import { formatDate, formatTimestamp } from "../../utils/dates";
@@ -28,12 +30,16 @@ export default function FacultyMessages() {
   const [announcements, setAnnouncements] = useState([]);
   const [messageInput, setMessageInput] = useState("");
   const [posting, setPosting] = useState(false);
-  const [error, setError] = useState("");
+  // Load failures show where the list would be; posting results are toasts
+  const [oppsError, setOppsError] = useState("");
+  const [announcementsError, setAnnouncementsError] = useState("");
+  const feedback = useFeedback();
   // Text in the search box above the opportunity list (L1)
   const [search, setSearch] = useState("");
 
   // The faculty member's opportunities that can have announcements
-  useEffect(() => {
+  const loadOpportunities = useCallback(() => {
+    setOppsError("");
     api
       .get("/opportunity/my-submissions")
       .then((res) => {
@@ -42,15 +48,20 @@ export default function FacultyMessages() {
           rows.filter((opp) => opp.Approval_Status === "Approved" || opp.Approval_Status === "Pending")
         );
       })
-      .catch((err) => setError(getErrorMessage(err, "Failed to load your opportunities.")));
+      .catch((err) => setOppsError(getErrorMessage(err, "Failed to load your opportunities.")));
   }, []);
 
+  useEffect(() => {
+    loadOpportunities();
+  }, [loadOpportunities]);
+
   const fetchAnnouncements = async (opportunityId) => {
+    setAnnouncementsError("");
     try {
       const res = await api.get(`/communication/${opportunityId}`);
       setAnnouncements(res.data.messages || []);
     } catch (err) {
-      setError(getErrorMessage(err, "Failed to load announcements."));
+      setAnnouncementsError(getErrorMessage(err, "Failed to load announcements."));
     }
   };
 
@@ -58,7 +69,6 @@ export default function FacultyMessages() {
     setSelectedOpp(opp);
     setAnnouncements([]);
     setMessageInput("");
-    setError("");
     fetchAnnouncements(opp.Opportunity_ID);
   };
 
@@ -66,13 +76,13 @@ export default function FacultyMessages() {
   const postAnnouncement = async () => {
     if (!messageInput.trim() || !selectedOpp || posting) return;
     setPosting(true);
-    setError("");
     try {
       await api.post(`/communication/${selectedOpp.Opportunity_ID}`, { message: messageInput });
       setMessageInput("");
+      feedback.success("Announcement posted.");
       await fetchAnnouncements(selectedOpp.Opportunity_ID);
     } catch (err) {
-      setError(getErrorMessage(err, "Failed to post the announcement."));
+      feedback.error(getErrorMessage(err, "Failed to post the announcement."));
     } finally {
       setPosting(false);
     }
@@ -109,7 +119,9 @@ export default function FacultyMessages() {
             <SearchField value={search} onChange={setSearch} placeholder="Search opportunities" width="100%" />
           </Box>
 
-          {opportunities.length === 0 && isApproverSession() ? (
+          {oppsError ? (
+            <LoadError message={oppsError} onRetry={loadOpportunities} />
+          ) : opportunities.length === 0 && isApproverSession() ? (
             <ApproverNothingYet />
           ) : opportunities.length === 0 ? (
             <Typography sx={{ color: "#9CA3AF" }}>
@@ -154,17 +166,13 @@ export default function FacultyMessages() {
 
           <Divider sx={{ my: 2 }} />
 
-          {error && (
-            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError("")}>
-              {error}
-            </Alert>
-          )}
-
           <Box sx={{ flex: 1, overflowY: "auto", pr: 1 }}>
             {!selectedOpp ? (
               <Typography sx={{ color: "#9CA3AF" }}>
                 Select an opportunity to see and post its announcements.
               </Typography>
+            ) : announcementsError ? (
+              <LoadError message={announcementsError} onRetry={() => fetchAnnouncements(selectedOpp.Opportunity_ID)} />
             ) : announcements.length === 0 ? (
               <Typography sx={{ color: "#9CA3AF" }}>No announcements have been posted yet.</Typography>
             ) : (

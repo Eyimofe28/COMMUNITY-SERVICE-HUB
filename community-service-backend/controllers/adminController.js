@@ -1,7 +1,7 @@
 const db = require("../config/db");
 const { validatePassword, hashPassword } = require("../utils/passwordPolicy");
 const { normalizeEmail, validateName, validateEmail } = require("../utils/validation");
-const { decideOpportunity } = require("./opportunityController");
+const { decideOpportunity, cancelApproved, cancellationReason } = require("./opportunityController");
 
 // Reads "/:id" route parameters safely: a positive whole number, or null
 const parseId = (value) => {
@@ -148,6 +148,7 @@ exports.getAllOpportunities = async (req, res) => {
                 o."End_Time",
                 o."Duration",
                 o."Location",
+                o."Type",
                 o."Person_In_Charge",
                 o."Approval_Status",
                 o."Rejection_Reason",
@@ -388,5 +389,34 @@ exports.adminAssignFaculty = async (req, res) => {
     } catch (error) {
         console.error("Admin Assign Faculty Error:", error);
         return res.status(500).json({ message: "Server error assigning faculty." });
+    }
+};
+
+// -----------------------------------------------------------------------------
+// PATCH /api/admin/opportunity/:id/cancel  -  the office cancels an approved
+// opportunity (any faculty member's) before it starts. Body: { reason }.
+// Same rules as the faculty member's own Cancel; registered students see it as
+// cancelled by the office, with the reason.
+// -----------------------------------------------------------------------------
+exports.adminCancelOpportunity = async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({ message: "Invalid opportunity." });
+        }
+        const reason = cancellationReason(req.body);
+        if (!reason) {
+            return res.status(400).json({ message: "Please give a reason for cancelling (3-500 characters)." });
+        }
+        const { rows } = await db.query(
+            `SELECT "Opportunity_ID", "Title", "Approval_Status", "Date", "Start_Time"
+             FROM opportunity WHERE "Opportunity_ID" = $1`,
+            [id]
+        );
+        const { code, body } = await cancelApproved({ opp: rows[0] || null, reason, cancelledBy: req.user.userId });
+        return res.status(code).json(body);
+    } catch (error) {
+        console.error("Admin Cancel Opportunity Error:", error);
+        return res.status(500).json({ message: "Server error while cancelling the opportunity." });
     }
 };

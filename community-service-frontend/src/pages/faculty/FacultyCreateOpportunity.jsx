@@ -7,8 +7,10 @@
 //                          (F1 / F2; faculty, and approvers for their own)
 //
 // Flow:
-//   1. The faculty member fills in Title, Location, Date, Start/End Time and an
-//      optional Description. Duration is calculated from the times, not typed.
+//   1. The faculty member fills in Title, Type, Location, Date, Start/End Time
+//      and an optional Description. Duration is calculated from the times, not
+//      typed. Type is pre-selected from keywords in the title until the faculty
+//      member picks one themselves (utils/opportunityTypes.js).
 //   2. handleSubmit checks the form (required fields, date window, end time).
 //   3. The form is sent to POST /api/opportunity/create, where the backend
 //      checks every rule again (controllers/opportunityController.js).
@@ -31,7 +33,6 @@ import {
   TextField,
   Button,
   Grid,
-  Modal,
   Tooltip,
   MenuItem,
   Alert,
@@ -40,6 +41,8 @@ import {
 
 import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
 import FacultySidebar from "./FacultySidebar";
+import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
+import { OPPORTUNITY_TYPES, suggestType } from "../../utils/opportunityTypes";
 import {
   todayOnCampus,
   addDays,
@@ -58,6 +61,7 @@ export default function FacultyCreateOpportunity() {
   // and times are "HH:MM" (24-hour), exactly as the API expects them.
   const [form, setForm] = useState({
     Title: "",
+    Type: "", // one of utils/opportunityTypes.js
     Description: "",
     Location: "",
     Date: "",
@@ -72,6 +76,9 @@ export default function FacultyCreateOpportunity() {
   const [mode, setMode] = useState(editId ? null : "create"); // null while loading
   const [rejectionReason, setRejectionReason] = useState("");
   const [loadError, setLoadError] = useState("");
+  // true once the faculty member picks a type themselves; until then the type
+  // follows the suggestion from the title
+  const [typeChosen, setTypeChosen] = useState(false);
 
   // Loads the opportunity being edited from the faculty member's own submissions
   useEffect(() => {
@@ -90,6 +97,7 @@ export default function FacultyCreateOpportunity() {
         }
         setForm({
           Title: opp.Title || "",
+          Type: opp.Type || "other",
           Description: opp.Description || "",
           Location: opp.Location || "",
           Date: opp.Date || "",
@@ -97,6 +105,7 @@ export default function FacultyCreateOpportunity() {
           End_Time: (opp.End_Time || "").slice(0, 5),
           Capacity: opp.Capacity ? String(opp.Capacity) : "",
         });
+        setTypeChosen(true); // keep the saved type; editing the title won't change it
         setRejectionReason(opp.Rejection_Reason || "");
         setMode(opp.Approval_Status === "Rejected" ? "resubmit" : "edit");
       })
@@ -112,9 +121,8 @@ export default function FacultyCreateOpportunity() {
 
   // true while the request is being sent (disables the Create button)
   const [loading, setLoading] = useState(false);
-  // Text shown in the error popup, and whether the popup is open
+  // Problem shown in the red card above the button (form rule: inline, never a pop-up)
   const [errorMessage, setErrorMessage] = useState("");
-  const [openModal, setOpenModal] = useState(false);
 
   // Updates one form field (the input's "name" attribute says which one).
   // Uses the previous state so quick successive changes are never lost.
@@ -122,6 +130,10 @@ export default function FacultyCreateOpportunity() {
     const { name, value } = e.target;
     setForm((prev) => {
       const next = { ...prev, [name]: value };
+      // Until a type is picked by hand, suggest one from the title
+      if (name === "Title" && !typeChosen) {
+        next.Type = suggestType(value);
+      }
       // A new start time can make the chosen end time invalid - clear it
       if (name === "Start_Time" && next.End_Time && !endTimeChoices(value).includes(next.End_Time)) {
         next.End_Time = "";
@@ -154,10 +166,9 @@ export default function FacultyCreateOpportunity() {
   const durationMinutes =
     form.Start_Time && form.End_Time ? toMinutes(form.End_Time) - toMinutes(form.Start_Time) : null;
 
-  // Opens the error popup with a message
+  // Shows a problem in the red card above the button
   const showError = (msg) => {
     setErrorMessage(msg);
-    setOpenModal(true);
   };
 
   // Title / location / description / capacity limits (mirror the backend).
@@ -174,10 +185,11 @@ export default function FacultyCreateOpportunity() {
   }
 
   // Validates the form, sends it to the backend, then goes to the dashboard.
-  // Any problem (from these checks or from the server) is shown in the popup.
+  // Any problem (from these checks or from the server) is shown above the button.
   const handleSubmit = async () => {
+    setErrorMessage("");
     // 1. Required fields (Description is optional)
-    const requiredFields = ["Title", "Location", "Date", "Start_Time", "End_Time"];
+    const requiredFields = ["Title", "Type", "Location", "Date", "Start_Time", "End_Time"];
 
     // Names of the required fields that are still empty
     const missing = requiredFields.filter((f) => !form[f]);
@@ -214,6 +226,7 @@ export default function FacultyCreateOpportunity() {
       // No duration is sent - the backend calculates it from the times
       const payload = {
         title: form.Title,
+        type: form.Type,
         description: form.Description,
         location: form.Location,
         date: form.Date,
@@ -391,6 +404,37 @@ export default function FacultyCreateOpportunity() {
             />
           </Grid>
 
+          {/* Type: decides the icon students see; suggested from the title */}
+          <Grid size={{ xs: 12, md: 4 }}>
+            <TextField
+              select
+              fullWidth
+              label="Type"
+              name="Type"
+              value={form.Type}
+              onChange={(e) => {
+                setTypeChosen(true);
+                handleChange(e);
+              }}
+              helperText={
+                !form.Type
+                  ? "Required - choose the kind of service"
+                  : typeChosen
+                  ? "Shown to students with its icon"
+                  : "Suggested from the title - change it if it doesn't fit"
+              }
+            >
+              {OPPORTUNITY_TYPES.map((t) => (
+                <MenuItem key={t.key} value={t.key}>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                    <OpportunityTypeIcon type={t.key} fontSize="small" />
+                    {t.label}
+                  </Box>
+                </MenuItem>
+              ))}
+            </TextField>
+          </Grid>
+
           {/* Capacity: optional maximum number of students */}
           <Grid size={{ xs: 12, md: 4 }}>
             <TextField
@@ -431,6 +475,15 @@ export default function FacultyCreateOpportunity() {
             />
           </Grid>
 
+          {/* What is wrong (from the checks above or from the server) */}
+          {errorMessage && (
+            <Grid size={12}>
+              <Alert severity="error" onClose={() => setErrorMessage("")} sx={{ borderRadius: "14px" }}>
+                {errorMessage}
+              </Alert>
+            </Grid>
+          )}
+
           {/* Button */}
           <Grid size={12} sx={{ textAlign: "center" }}>
             <Button
@@ -454,38 +507,6 @@ export default function FacultyCreateOpportunity() {
         )}
       </Box>
 
-      {/* ERROR POPUP - shows messages from handleSubmit / the server */}
-      <Modal open={openModal} onClose={() => setOpenModal(false)}>
-        <Box
-          sx={{
-            position: "absolute",
-            top: "50%",
-            left: "50%",
-            transform: "translate(-50%, -50%)",
-            bgcolor: "white",
-            borderRadius: "20px",
-            p: 4,
-            width: 420,
-            boxShadow: 24,
-            textAlign: "center",
-          }}
-        >
-          <Typography variant="h5" sx={{ fontWeight: 800, mb: 2 }}>
-            ⚠️ Cannot Save Opportunity
-          </Typography>
-
-          <Typography sx={{ color: "#4B5563", mb: 2 }}>{errorMessage}</Typography>
-
-          <Button
-            fullWidth
-            variant="contained"
-            sx={{ bgcolor: "#0B3D2E", borderRadius: "10px", "&:hover": { bgcolor: "#0d4d38" } }}
-            onClick={() => setOpenModal(false)}
-          >
-            Close
-          </Button>
-        </Box>
-      </Modal>
     </Box>
   );
 }

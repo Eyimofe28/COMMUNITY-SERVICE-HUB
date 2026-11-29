@@ -1,5 +1,5 @@
 // src/pages/RegisteredOpportunities.jsx
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import api from "../../api/axios";
 
 import {
@@ -14,32 +14,16 @@ import {
   Alert,
 } from "@mui/material";
 
-import SchoolRoundedIcon from "@mui/icons-material/SchoolRounded";
-
-import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
-import CleaningServicesRoundedIcon from "@mui/icons-material/CleaningServicesRounded";
-import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
-import VolunteerActivismRoundedIcon from "@mui/icons-material/VolunteerActivismRounded";
-import WorkOutlineRoundedIcon from "@mui/icons-material/WorkOutlineRounded";
-
 import greetingsImg from "./checklist.jpg";
 import StudentSidebar from "./StudentSidebar";
 import { formatDate, formatTimeRange, formatHours, hasStarted } from "../../utils/dates";
 import { getErrorMessage } from "../../api/axios";
 import SearchField from "../../components/SearchField";
+import LoadError from "../../components/LoadError";
+import { useFeedback } from "../../components/Feedback";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
-
-function getIconForCategory(category) {
-  const normalized = (category || "").toLowerCase();
-
-  if (normalized.includes("build")) return <ApartmentRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  if (normalized.includes("clean")) return <CleaningServicesRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  if (normalized.includes("tutor")) return <SchoolOutlinedIcon sx={{ color: "#0B3D2E" }} />;
-  if (normalized.includes("volunteer")) return <VolunteerActivismRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  if (normalized.includes("office")) return <WorkOutlineRoundedIcon sx={{ color: "#0B3D2E" }} />;
-
-  return <SchoolRoundedIcon sx={{ color: "#0B3D2E" }} />;
-}
+import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
+import { typeLabel } from "../../utils/opportunityTypes";
 
 export default function RegisteredOpportunities() {
   const token = localStorage.getItem("token");
@@ -50,10 +34,13 @@ export default function RegisteredOpportunities() {
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState(null);
   const [unregisteringId, setUnregisteringId] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const feedback = useFeedback();
 
-  // Fetch registered opportunities
-  useEffect(() => {
-  const fetchRegistered = async () => {
+  // Fetch registered opportunities (also used by "Try again")
+  const fetchRegistered = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
     try {
       const res = await api.get(
         "/opportunity/my-registrations"
@@ -67,16 +54,16 @@ export default function RegisteredOpportunities() {
       );
 
       setRegistered(notCompleted);
-    } catch (error) {
-      console.error("Error fetching registered:", error);
+    } catch (err) {
+      setLoadError(getErrorMessage(err, "Failed to load your registered opportunities."));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  fetchRegistered();
-}, [token]);
-
+  useEffect(() => {
+    fetchRegistered();
+  }, [token, fetchRegistered]);
 
   // ---- UNREGISTER FUNCTION ----
   const handleUnregister = async (opportunityId) => {
@@ -90,9 +77,9 @@ export default function RegisteredOpportunities() {
 
       // Remove opportunity from UI instantly
       setRegistered((prev) => prev.filter((opp) => opp.Opportunity_ID !== opportunityId));
-      alert("You have been unregistered.");
+      feedback.success("You have been unregistered.");
     } catch (err) {
-      alert(getErrorMessage(err, "Failed to unregister."));
+      feedback.error(getErrorMessage(err, "Failed to unregister."));
     } finally {
       setUnregisteringId(null);
     }
@@ -158,6 +145,8 @@ export default function RegisteredOpportunities() {
           <Box sx={{ display: "flex", justifyContent: "center", mt: 10 }}>
             <CircularProgress />
           </Box>
+        ) : loadError ? (
+          <LoadError message={loadError} onRetry={fetchRegistered} />
         ) : registered.length === 0 ? (
           <Typography sx={{ textAlign: "center", color: "#6B7280", mt: 5 }}>
             You have not registered for any opportunities yet.
@@ -204,13 +193,13 @@ export default function RegisteredOpportunities() {
                         alignItems: "center",
                       }}
                     >
-                      {getIconForCategory(opp.Title)}
+                      <OpportunityTypeIcon type={opp.Type} />
                     </Box>
 
                     <Box>
                       <Typography sx={{ fontWeight: 700 }}>{opp.Title}</Typography>
                       <Typography variant="body2" sx={{ color: "#6B7280" }}>
-                        By {opp.Person_In_Charge || "Faculty"}
+                        By {opp.Person_In_Charge || "Faculty"} • {typeLabel(opp.Type)}
                       </Typography>
                     </Box>
                   </Box>
@@ -244,7 +233,10 @@ export default function RegisteredOpportunities() {
                       </Button>
                     }
                   >
-                    <strong>Cancelled by {opp.Person_In_Charge || "the faculty member"}.</strong>{" "}
+                    <strong>
+                      Cancelled by{" "}
+                      {opp.Cancelled_By_Office ? "the Community Service office" : opp.Person_In_Charge || "the faculty member"}.
+                    </strong>{" "}
                     {opp.Cancellation_Reason}
                   </Alert>
                 )}

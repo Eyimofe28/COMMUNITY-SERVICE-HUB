@@ -35,7 +35,9 @@ import {
 import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import AdminPanelSettingsRoundedIcon from "@mui/icons-material/AdminPanelSettingsRounded";
 
-import api from "../../api/axios";
+import api, { getErrorMessage } from "../../api/axios";
+import LoadError from "../../components/LoadError";
+import { useFeedback } from "../../components/Feedback";
 import PasswordRequirements from "../../components/PasswordRequirements";
 import { isPasswordValid } from "../../utils/passwordRules";
 import { validateName, validateEmail } from "../../utils/validation";
@@ -64,16 +66,19 @@ export default function AdminDashboard() {
 
 
   const [removeTarget, setRemoveTarget] = useState(null);
-  const [listStatus, setListStatus] = useState(null);
+  // Removing an admin reports with a toast; a failed list load shows an error card
+  const [adminsError, setAdminsError] = useState("");
+  const feedback = useFeedback();
 
 
   const loadAdmins = async () => {
     setLoadingAdmins(true);
+    setAdminsError("");
     try {
       const res = await api.get("/admin/admins");
       setAdmins(res.data.admins || []);
     } catch (err) {
-      setListStatus({ type: "error", text: err.response?.data?.message || "Failed to load admins." });
+      setAdminsError(getErrorMessage(err, "Failed to load admins."));
     } finally {
       setLoadingAdmins(false);
     }
@@ -117,17 +122,16 @@ export default function AdminDashboard() {
   const confirmRemoveAdmin = async () => {
     const target = removeTarget;
     setRemoveTarget(null);
-    setListStatus(null);
     try {
       const res = await api.delete(`/admin/admins/${target.User_ID}`);
       if (res.data.removedSelf) {
         logout();
         return;
       }
-      setListStatus({ type: "success", text: res.data.message });
+      feedback.success(res.data.message);
       loadAdmins();
     } catch (err) {
-      setListStatus({ type: "error", text: err.response?.data?.message || "Failed to remove admin." });
+      feedback.error(getErrorMessage(err, "Failed to remove admin."));
     }
   };
 
@@ -200,13 +204,9 @@ export default function AdminDashboard() {
               Current Admins
             </Typography>
 
-            {listStatus && (
-              <Alert severity={listStatus.type} sx={{ mb: 2 }} onClose={() => setListStatus(null)}>
-                {listStatus.text}
-              </Alert>
-            )}
-
-            {loadingAdmins ? (
+            {adminsError ? (
+              <LoadError message={adminsError} onRetry={loadAdmins} />
+            ) : loadingAdmins ? (
               <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
                 <CircularProgress size={28} />
               </Box>
