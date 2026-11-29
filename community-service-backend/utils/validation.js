@@ -12,6 +12,8 @@
 // so callers can chain them:  validateName(a) || validateEmail(b) || ...
 // =============================================================================
 
+const { isValidType } = require("./opportunityTypes");
+
 // Letters (any language), with a single space, hyphen or apostrophe allowed BETWEEN letters:
 // "Mary Ann", "Smith-Jones", "O'Neal", "José". No leading/trailing/double spaces, digits or symbols.
 const NAME_REGEX = /^\p{L}+(?:[ '’-]\p{L}+)*$/u;
@@ -60,12 +62,16 @@ exports.validateDepartment = (value) => {
 // -----------------------------------------------------------------------------
 // Opportunity details (create / edit / resubmit) - faculty batch F1 + capacity
 // -----------------------------------------------------------------------------
-// title: 3-100 characters; location: required, 2-150; description: optional,
-// up to 1000; capacity: optional whole number 1-500 (empty = no limit).
+// title: 3-100 characters; type: one of utils/opportunityTypes.js; location:
+// required, 2-150; description: optional, up to 1000; capacity: optional whole
+// number 1-500 (empty = no limit).
 // Returns an error message, or null when the details are valid.
-exports.validateOpportunityDetails = ({ title, location, description, capacity }) => {
+exports.validateOpportunityDetails = ({ title, type, location, description, capacity }) => {
     if (typeof title !== "string" || title.trim().length < 3 || title.trim().length > 100) {
         return "Title must be 3-100 characters.";
+    }
+    if (!isValidType(type)) {
+        return "Choose a type for this opportunity.";
     }
     if (typeof location !== "string" || location.trim().length < 2 || location.trim().length > 150) {
         return "Location is required (2-150 characters).";

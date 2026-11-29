@@ -29,11 +29,11 @@ const { validateOpportunityDetails, normalizeCapacity } = require("../utils/vali
 // -----------------------------------------------------------------------------
 exports.createOpportunity = async (req, res) => {
   // Values sent by the Create Opportunity form
-  const { title, description, date, startTime, endTime, location, capacity } = req.body;
+  const { title, type, description, date, startTime, endTime, location, capacity } = req.body;
 
   try {
     // 1. Details: title, location, description, capacity (utils/validation.js)
-    const detailsError = validateOpportunityDetails({ title, location, description, capacity });
+    const detailsError = validateOpportunityDetails({ title, type, location, description, capacity });
     if (detailsError) {
       return res.status(400).json({ message: detailsError });
     }
@@ -67,8 +67,8 @@ exports.createOpportunity = async (req, res) => {
     const { rows: inserted } = await db.query(
       `INSERT INTO opportunity (
           "Faculty_ID", "Title", "Description", "Date", "Start_Time", "End_Time",
-          "Duration", "Location", "Person_In_Charge", "Capacity", "Approval_Status", "Approver_ID"
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'Pending', NULL)
+          "Duration", "Location", "Person_In_Charge", "Capacity", "Type", "Approval_Status", "Approver_ID"
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'Pending', NULL)
         RETURNING "Opportunity_ID"`,
       [
         facultyUserId,                      // Faculty_ID (same as the faculty member's User_ID)
@@ -81,6 +81,7 @@ exports.createOpportunity = async (req, res) => {
         location.trim(),
         facultyName,                        // Person_In_Charge: full name from the users table
         normalizeCapacity(capacity),        // Max students, or NULL for no limit
+        type,                               // One of utils/opportunityTypes.js (checked above)
       ]
     );
 
@@ -114,7 +115,7 @@ async function loadOwnOpportunity(opportunityId, userId) {
 // (reason + approver) cleared, so it returns to the approvers' queue.
 // -----------------------------------------------------------------------------
 exports.updateOpportunity = async (req, res) => {
-  const { title, description, date, startTime, endTime, location, capacity } = req.body;
+  const { title, type, description, date, startTime, endTime, location, capacity } = req.body;
 
   try {
     const opportunityId = parseId(req.params.id);
@@ -132,7 +133,7 @@ exports.updateOpportunity = async (req, res) => {
       });
     }
 
-    const detailsError = validateOpportunityDetails({ title, location, description, capacity });
+    const detailsError = validateOpportunityDetails({ title, type, location, description, capacity });
     if (detailsError) {
       return res.status(400).json({ message: detailsError });
     }
@@ -148,7 +149,7 @@ exports.updateOpportunity = async (req, res) => {
     const result = await db.query(
       `UPDATE opportunity SET
           "Title" = $1, "Description" = $2, "Location" = $3, "Date" = $4,
-          "Start_Time" = $5, "End_Time" = $6, "Duration" = $7, "Capacity" = $8,
+          "Start_Time" = $5, "End_Time" = $6, "Duration" = $7, "Capacity" = $8, "Type" = $12,
           "Approval_Status" = 'Pending', "Rejection_Reason" = NULL, "Approver_ID" = NULL
        WHERE "Opportunity_ID" = $9 AND "Faculty_ID" = $10 AND "Approval_Status" = $11`,
       [
@@ -163,6 +164,7 @@ exports.updateOpportunity = async (req, res) => {
         opportunityId,
         req.user.userId,
         opp.Approval_Status,
+        type,
       ]
     );
 
@@ -359,6 +361,7 @@ exports.listApproved = async (req, res) => {
                 "End_Time",
                 "Duration",
                 "Location",
+                "Type",
                 "Person_In_Charge",
                 "Approval_Status",
                 "Faculty_ID",
@@ -402,6 +405,7 @@ exports.listApprovedByApprover = async (req, res) => {
                 "End_Time",
                 "Duration",
                 "Location",
+                "Type",
                 "Person_In_Charge",
                 "Approval_Status",
                 "Approver_ID"
@@ -439,6 +443,7 @@ exports.listRejectedByMe = async (req, res) => {
           "End_Time",
           "Duration",
           "Location",
+          "Type",
           "Person_In_Charge",
           "Approval_Status",
           "Rejection_Reason"
@@ -472,6 +477,7 @@ exports.listPending = async (req, res) => {
                 "End_Time",
                 "Duration",
                 "Location",
+                "Type",
                 "Person_In_Charge",
                 "Approval_Status"
             FROM opportunity
@@ -508,6 +514,7 @@ exports.listMySubmissions = async (req, res) => {
                 "End_Time",
                 "Duration",
                 "Location",
+                "Type",
                 "Person_In_Charge",
                 "Approval_Status",
                 "Approver_ID",
@@ -885,6 +892,7 @@ exports.listMyRegistrations = async (req, res) => {
                 o."End_Time",
                 o."Duration",
                 o."Location",
+                o."Type",
                 o."Person_In_Charge",
                 o."Approval_Status",
                 o."Cancellation_Reason",

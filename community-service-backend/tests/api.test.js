@@ -83,6 +83,7 @@ async function login(name, password = PASSWORD) {
 // A valid Create Opportunity body; override any field
 const opportunity = (overrides = {}) => ({
     title: "Campus Cleanup",
+    type: "environment",
     location: "Student Union",
     description: "Litter pick-up around the main quad.",
     date: addDays(todayOnCampus(), 7),
@@ -363,6 +364,20 @@ describe("Opportunity creation and review", () => {
         assert.equal(Number(rows[0].Duration), 2.5);
         assert.equal(rows[0].Person_In_Charge, "Test Faculty");
         assert.equal(rows[0].Approver_ID, null);
+        assert.equal(rows[0].Type, "environment");
+    });
+
+    test("a missing or unknown type is refused", async () => {
+        for (const type of [undefined, "", "gardening", "OTHER"]) {
+            const res = await api("POST", "/opportunity/create", { token: u.faculty1.token, body: opportunity({ type }) });
+            assert.equal(res.status, 400, `type ${JSON.stringify(type)}`);
+            assert.match(res.body.message, /type/i);
+        }
+    });
+
+    test("the type is returned in the faculty member's list", async () => {
+        const res = await api("GET", "/opportunity/my-submissions", { token: u.faculty1.token });
+        assert.equal(res.body.submissions.find((o) => o.Opportunity_ID === pendingId).Type, "environment");
     });
 
     test("pending opportunities are hidden from students", async () => {
@@ -393,10 +408,10 @@ describe("Opportunity creation and review", () => {
         const again = await api("PATCH", `/opportunity/approve/${pendingId}`, { token: u.approver1.token, body: { status: "Approved" } });
         assert.equal(again.status, 409, "decisions are final");
 
-        const edit = await api("PUT", `/opportunity/${pendingId}`, { token: u.faculty1.token, body: opportunity({ location: "Student Union front steps" }) });
+        const edit = await api("PUT", `/opportunity/${pendingId}`, { token: u.faculty1.token, body: opportunity({ location: "Student Union front steps", type: "campus" }) });
         assert.equal(edit.status, 200);
-        const { rows } = await db.query('SELECT "Approval_Status", "Rejection_Reason", "Approver_ID" FROM opportunity WHERE "Opportunity_ID" = $1', [pendingId]);
-        assert.deepEqual(rows[0], { Approval_Status: "Pending", Rejection_Reason: null, Approver_ID: null });
+        const { rows } = await db.query('SELECT "Approval_Status", "Rejection_Reason", "Approver_ID", "Type" FROM opportunity WHERE "Opportunity_ID" = $1', [pendingId]);
+        assert.deepEqual(rows[0], { Approval_Status: "Pending", Rejection_Reason: null, Approver_ID: null, Type: "campus" });
     });
 
     test("approval records the approver and makes it visible to students", async () => {

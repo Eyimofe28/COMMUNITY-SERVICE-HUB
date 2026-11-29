@@ -14,32 +14,14 @@ import {
   Alert,
 } from "@mui/material";
 
-import SchoolRoundedIcon from "@mui/icons-material/SchoolRounded";
-
-import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
-import CleaningServicesRoundedIcon from "@mui/icons-material/CleaningServicesRounded";
-import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
-import VolunteerActivismRoundedIcon from "@mui/icons-material/VolunteerActivismRounded";
-import WorkOutlineRoundedIcon from "@mui/icons-material/WorkOutlineRounded";
-
 import greetingsImg from "./checklist.jpg";
 import StudentSidebar from "./StudentSidebar";
 import { formatDate, formatTimeRange, formatHours, hasStarted } from "../../utils/dates";
 import { getErrorMessage } from "../../api/axios";
 import SearchField from "../../components/SearchField";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
-
-function getIconForCategory(category) {
-  const normalized = (category || "").toLowerCase();
-
-  if (normalized.includes("build")) return <ApartmentRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  if (normalized.includes("clean")) return <CleaningServicesRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  if (normalized.includes("tutor")) return <SchoolOutlinedIcon sx={{ color: "#0B3D2E" }} />;
-  if (normalized.includes("volunteer")) return <VolunteerActivismRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  if (normalized.includes("office")) return <WorkOutlineRoundedIcon sx={{ color: "#0B3D2E" }} />;
-
-  return <SchoolRoundedIcon sx={{ color: "#0B3D2E" }} />;
-}
+import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
+import { typeLabel } from "../../utils/opportunityTypes";
 
 export default function RegisteredOpportunities() {
   const token = localStorage.getItem("token");
@@ -76,7 +58,6 @@ export default function RegisteredOpportunities() {
 
   fetchRegistered();
 }, [token]);
-
 
   // ---- UNREGISTER FUNCTION ----
   const handleUnregister = async (opportunityId) => {
@@ -204,13 +185,13 @@ export default function RegisteredOpportunities() {
                         alignItems: "center",
                       }}
                     >
-                      {getIconForCategory(opp.Title)}
+                      <OpportunityTypeIcon type={opp.Type} />
                     </Box>
 
                     <Box>
                       <Typography sx={{ fontWeight: 700 }}>{opp.Title}</Typography>
                       <Typography variant="body2" sx={{ color: "#6B7280" }}>
-                        By {opp.Person_In_Charge || "Faculty"}
+                        By {opp.Person_In_Charge || "Faculty"} • {typeLabel(opp.Type)}
                       </Typography>
                     </Box>
                   </Box>

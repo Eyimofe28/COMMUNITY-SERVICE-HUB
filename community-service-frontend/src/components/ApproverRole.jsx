@@ -32,6 +32,7 @@ export const isApproverSession = () => getSession().role === "approver";
 // Shared with the Help & FAQ section on the Settings page (one source of text)
 export const APPROVER_CAN = [
   "Approve or reject the pending opportunities other faculty members submit. Students only ever see approved ones.",
+  "Check the details before approving, including that the type matches the work (it sets the icon students see).",
   "Give a reason when you reject, so the faculty member can fix and resubmit it.",
   "Look back at the opportunities you approved or rejected (tabs below).",
   "Keep managing opportunities you created before becoming an approver: edit, withdraw or cancel them, post announcements and take attendance.",

@@ -8,15 +8,18 @@
 //   list.filter((opp) => matchesSearch(opp, search, OPPORTUNITY_SEARCH_FIELDS))
 // =============================================================================
 
+import { typeLabel } from "./opportunityTypes";
+
 // The opportunity fields searched on most pages
-export const OPPORTUNITY_SEARCH_FIELDS = ["Title", "Description", "Location", "Person_In_Charge"];
+// ("Type" is searched by its label, e.g. "tutoring" finds "Tutoring & Education")
+export const OPPORTUNITY_SEARCH_FIELDS = ["Title", "Type", "Description", "Location", "Person_In_Charge"];
 
 export function matchesSearch(item, query, fields) {
   const words = (query || "").toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
 
   const text = fields
-    .map((field) => item[field])
+    .map((field) => (field === "Type" && item.Type ? typeLabel(item.Type) : item[field]))
     .filter((value) => value !== null && value !== undefined)
     .join(" ")
     .toLowerCase();

@@ -12,15 +12,8 @@ import {
   CircularProgress,
 } from "@mui/material";
 
-import SchoolRoundedIcon from "@mui/icons-material/SchoolRounded";
 import SearchField from "../../components/SearchField";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
-
-import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
-import CleaningServicesRoundedIcon from "@mui/icons-material/CleaningServicesRounded";
-import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
-import VolunteerActivismRoundedIcon from "@mui/icons-material/VolunteerActivismRounded";
-import WorkOutlineRoundedIcon from "@mui/icons-material/WorkOutlineRounded";
 
 // adjust this import path to where you put greetings.jpg
 import greetingsImg from "./greetings.png";
@@ -28,32 +21,8 @@ import StudentSidebar from "./StudentSidebar";
 
 import Modal from "@mui/material/Modal";
 import { formatDate, formatTimeRange, formatHours } from "../../utils/dates";
-
-
-function getIconForCategory(category) {
-  // For now your DB doesn’t have category – this safely falls back to a default.
-  const normalized = (category || "").toLowerCase();
-
-  if (normalized.includes("build") || normalized.includes("campus")) {
-    return <ApartmentRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  }
-  if (normalized.includes("clean") || normalized.includes("cleanup")) {
-    return <CleaningServicesRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  }
-  if (normalized.includes("tutor") || normalized.includes("academic")) {
-    return <SchoolOutlinedIcon sx={{ color: "#0B3D2E" }} />;
-  }
-  if (normalized.includes("community") || normalized.includes("volunteer")) {
-    return <VolunteerActivismRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  }
-  // extra suggestion: professional / office-type opportunity
-  if (normalized.includes("office") || normalized.includes("admin")) {
-    return <WorkOutlineRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  }
-
-  // default icon
-  return <SchoolRoundedIcon sx={{ color: "#0B3D2E" }} />;
-}
+import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
+import { typeLabel } from "../../utils/opportunityTypes";
 
 export default function StudentDashboard() {
   const [opportunities, setOpportunities] = useState([]);
@@ -67,7 +36,6 @@ export default function StudentDashboard() {
   const token = localStorage.getItem("token");
   const firstName = localStorage.getItem("firstName") || "Student";
   const [showModal, setShowModal] = useState(false);
-
 
   // ---- Fetch approved opportunities ----
   useEffect(() => {
@@ -113,7 +81,6 @@ export default function StudentDashboard() {
 
   if (token) fetchData();
 }, [token]);
-
 
   // ---- Register for an opportunity ----
   const handleRegister = async (opportunityId) => {
@@ -205,7 +172,6 @@ export default function StudentDashboard() {
             </Button>
         </Box>
         </Modal>
-
 
       {/* RIGHT: Main content */}
       <Box
@@ -367,7 +333,7 @@ export default function StudentDashboard() {
                         justifyContent: "center",
                       }}
                     >
-                      {getIconForCategory(opp.Category || opp.Title)}
+                      <OpportunityTypeIcon type={opp.Type} />
                     </Box>
 
                     <Box>
@@ -380,7 +346,7 @@ export default function StudentDashboard() {
                         variant="body2"
                         sx={{ color: "#6B7280" }}
                       >
-                        By {opp.Person_In_Charge || "Faculty"}
+                        By {opp.Person_In_Charge || "Faculty"} • {typeLabel(opp.Type)}
                       </Typography>
                     </Box>
                   </Box>

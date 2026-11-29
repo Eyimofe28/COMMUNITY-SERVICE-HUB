@@ -13,31 +13,12 @@ import {
   Alert,
 } from "@mui/material";
 
-import SchoolRoundedIcon from "@mui/icons-material/SchoolRounded";
-
-import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
-import CleaningServicesRoundedIcon from "@mui/icons-material/CleaningServicesRounded";
-import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
-import VolunteerActivismRoundedIcon from "@mui/icons-material/VolunteerActivismRounded";
-import WorkOutlineRoundedIcon from "@mui/icons-material/WorkOutlineRounded";
-
 import StudentSidebar from "./StudentSidebar";
 import { formatDate, formatTimeRange, formatHours, attendanceCorrectableUntil } from "../../utils/dates";
 import SearchField from "../../components/SearchField";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
-
-
-function getIconForCategory(category) {
-  const normalized = (category || "").toLowerCase();
-
-  if (normalized.includes("build")) return <ApartmentRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  if (normalized.includes("clean")) return <CleaningServicesRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  if (normalized.includes("tutor")) return <SchoolOutlinedIcon sx={{ color: "#0B3D2E" }} />;
-  if (normalized.includes("volunteer")) return <VolunteerActivismRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  if (normalized.includes("office")) return <WorkOutlineRoundedIcon sx={{ color: "#0B3D2E" }} />;
-
-  return <SchoolRoundedIcon sx={{ color: "#0B3D2E" }} />;
-}
+import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
+import { typeLabel } from "../../utils/opportunityTypes";
 
 export default function CompletedOpportunities() {
   const token = localStorage.getItem("token");
@@ -79,7 +60,6 @@ export default function CompletedOpportunities() {
 
   const totalHours = completed.reduce((sum, opp) => sum + Number(opp.Hours_Earned || 0), 0);
 
-
   const progressPercent = Math.min(
     Math.round((totalHours / TOTAL_REQUIRED_HOURS) * 100),
     100
@@ -94,7 +74,6 @@ export default function CompletedOpportunities() {
       Nothing in this tab matches "{search}".
     </Typography>
   );
-
 
   return (
     <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3}}>
@@ -195,7 +174,6 @@ export default function CompletedOpportunities() {
             </Box>
             </Box>
 
-
         </Paper>
 
         {/* HISTORY TABS - same pattern as the faculty dashboard. The counts in the
@@ -254,7 +232,7 @@ export default function CompletedOpportunities() {
                           alignItems: "center",
                         }}
                       >
-                        {getIconForCategory(opp.Title)}
+                        <OpportunityTypeIcon type={opp.Type} />
                       </Box>
 
                       <Box>
@@ -262,7 +240,7 @@ export default function CompletedOpportunities() {
                           {opp.Title}
                         </Typography>
                         <Typography variant="body2" sx={{ color: "#0F766E" }}>
-                          By {opp.Person_In_Charge || "Faculty"}
+                          By {opp.Person_In_Charge || "Faculty"} • {typeLabel(opp.Type)}
                         </Typography>
                       </Box>
                     </Box>
@@ -334,7 +312,7 @@ export default function CompletedOpportunities() {
                           alignItems: "center",
                         }}
                       >
-                        {getIconForCategory(opp.Title)}
+                        <OpportunityTypeIcon type={opp.Type} />
                       </Box>
 
                       <Box>
@@ -342,7 +320,7 @@ export default function CompletedOpportunities() {
                           {opp.Title}
                         </Typography>
                         <Typography variant="body2" sx={{ color: "#6B7280" }}>
-                          By {opp.Person_In_Charge || "Faculty"}
+                          By {opp.Person_In_Charge || "Faculty"} • {typeLabel(opp.Type)}
                         </Typography>
                       </Box>
                     </Box>

@@ -141,6 +141,7 @@ const FACULTY_ONLY = [
         <P>Use Create Opportunity. The form checks these rules:</P>
         <List
           items={[
+            "Choose a type (for example Tutoring & Education). It sets the icon students see and lets them search by type. A type is suggested from your title; change it if it doesn't fit.",
             `The date can be from tomorrow up to ${MAX_DAYS_AHEAD} days ahead.`,
             "Times run between 6:00 AM and 10:00 PM, in 30-minute steps.",
             "An opportunity lasts from 30 minutes to 12 hours; the length in hours is calculated for you.",

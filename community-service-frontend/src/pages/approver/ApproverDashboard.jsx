@@ -14,10 +14,6 @@ import {
 } from "@mui/material";
 
 import FactCheckRoundedIcon from "@mui/icons-material/FactCheckRounded";
-import VolunteerActivismRoundedIcon from "@mui/icons-material/VolunteerActivismRounded";
-import CleaningServicesRoundedIcon from "@mui/icons-material/CleaningServicesRounded";
-import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
-import SchoolIcon from "@mui/icons-material/School";
 
 import Dialog from "@mui/material/Dialog";
 import DialogTitle from "@mui/material/DialogTitle";
@@ -30,6 +26,8 @@ import { getErrorMessage } from "../../api/axios";
 import SearchField from "../../components/SearchField";
 import { ApproverRoleCard } from "../../components/ApproverRole";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
+import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
+import { typeLabel } from "../../utils/opportunityTypes";
 
 export default function ApproverDashboard() {
   const firstName = localStorage.getItem("firstName") || "Approver";
@@ -37,7 +35,6 @@ export default function ApproverDashboard() {
   const [selectedOpp, setSelectedOpp] = useState(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [rejected, setRejected] = useState([]);
-
 
   const [pending, setPending] = useState([]);
   const [approved, setApproved] = useState([]);
@@ -89,8 +86,6 @@ export default function ApproverDashboard() {
     loadRejected();
     }, []);
 
-
-
   const reject = async () => {
     if (!selectedOpp) return;
 
@@ -113,7 +108,6 @@ export default function ApproverDashboard() {
     }
     };
 
-
   const approve = async (opp) => {
     try {
       await api.patch(
@@ -127,15 +121,6 @@ export default function ApproverDashboard() {
       loadPending();
       loadApproved();
     }
-  };
-
-  const getIcon = (title) => {
-    const t = title.toLowerCase();
-    if (t.includes("build")) return <ApartmentRoundedIcon sx={{ color: "#0B3D2E" }} />;
-    if (t.includes("clean")) return <CleaningServicesRoundedIcon sx={{ color: "#0B3D2E" }} />;
-    if (t.includes("tutor") || t.includes("school"))
-      return <SchoolIcon sx={{ color: "#0B3D2E" }} />;
-    return <VolunteerActivismRoundedIcon sx={{ color: "#0B3D2E" }} />;
   };
 
   // Each tab's list narrowed by the search box (all of it when the box is empty)
@@ -256,7 +241,7 @@ export default function ApproverDashboard() {
                             alignItems: "center",
                           }}
                         >
-                          {getIcon(o.Title)}
+                          <OpportunityTypeIcon type={o.Type} />
                         </Box>
 
                         <Box>
@@ -267,7 +252,7 @@ export default function ApproverDashboard() {
                             {formatDate(o.Date)} • {formatTimeRange(o.Start_Time, o.End_Time)}
                           </Typography>
                           <Typography sx={{ color: "#4B5563", fontSize: "14px" }}>
-                            Created by: {o.Person_In_Charge}
+                            Created by: {o.Person_In_Charge} • {typeLabel(o.Type)}
                           </Typography>
 
                         </Box>
@@ -355,7 +340,7 @@ export default function ApproverDashboard() {
                             alignItems: "center",
                           }}
                         >
-                          {getIcon(o.Title)}
+                          <OpportunityTypeIcon type={o.Type} />
                         </Box>
 
                         <Box>
@@ -366,7 +351,7 @@ export default function ApproverDashboard() {
                             {formatDate(o.Date)} • {formatTimeRange(o.Start_Time, o.End_Time)}
                           </Typography>
                           <Typography sx={{ color: "#4B5563", fontSize: "14px" }}>
-                            Created by: {o.Person_In_Charge}
+                            Created by: {o.Person_In_Charge} • {typeLabel(o.Type)}
                           </Typography>
 
                         </Box>
@@ -419,7 +404,7 @@ export default function ApproverDashboard() {
                             alignItems: "center",
                           }}
                         >
-                          {getIcon(o.Title)}
+                          <OpportunityTypeIcon type={o.Type} />
                         </Box>
 
                         <Box>
@@ -430,7 +415,7 @@ export default function ApproverDashboard() {
                             {formatDate(o.Date)} • {formatTimeRange(o.Start_Time, o.End_Time)}
                           </Typography>
                           <Typography sx={{ color: "#4B5563", fontSize: "14px" }}>
-                            Created by: {o.Person_In_Charge}
+                            Created by: {o.Person_In_Charge} • {typeLabel(o.Type)}
                           </Typography>
 
                         </Box>

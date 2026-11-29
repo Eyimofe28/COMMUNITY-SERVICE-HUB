@@ -148,6 +148,7 @@ exports.getAllOpportunities = async (req, res) => {
                 o."End_Time",
                 o."Duration",
                 o."Location",
+                o."Type",
                 o."Person_In_Charge",
                 o."Approval_Status",
                 o."Rejection_Reason",

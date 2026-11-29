@@ -35,13 +35,6 @@ import {
   TextField,
 } from "@mui/material";
 
-import SchoolRoundedIcon from "@mui/icons-material/SchoolRounded";
-import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
-import CleaningServicesRoundedIcon from "@mui/icons-material/CleaningServicesRounded";
-import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
-import VolunteerActivismRoundedIcon from "@mui/icons-material/VolunteerActivismRounded";
-import WorkOutlineRoundedIcon from "@mui/icons-material/WorkOutlineRounded";
-
 import FacultySidebar from "./FacultySidebar";
 import { getSession } from "../../utils/auth";
 import greetingsImg from "./greetings.png";
@@ -49,24 +42,8 @@ import { formatDate, formatTimeRange, formatHours, hasStarted } from "../../util
 import SearchField from "../../components/SearchField";
 import { ApproverRoleNote, ApproverNothingYet, isApproverSession } from "../../components/ApproverRole";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
-
-// ---------- ICON PICKER ----------
-// Picks an icon from keywords in the title (e.g. "clean" -> cleaning icon);
-// falls back to a school icon. Opportunities have no category column yet.
-function getIconForCategory(category) {
-  const normalized = (category || "").toLowerCase();
-
-  if (normalized.includes("build")) return <ApartmentRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  if (normalized.includes("clean")) return <CleaningServicesRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  if (normalized.includes("tutor") || normalized.includes("academic"))
-    return <SchoolOutlinedIcon sx={{ color: "#0B3D2E" }} />;
-  if (normalized.includes("community") || normalized.includes("volunteer"))
-    return <VolunteerActivismRoundedIcon sx={{ color: "#0B3D2E" }} />;
-  if (normalized.includes("office") || normalized.includes("admin"))
-    return <WorkOutlineRoundedIcon sx={{ color: "#0B3D2E" }} />;
-
-  return <SchoolRoundedIcon sx={{ color: "#0B3D2E" }} />;
-}
+import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
+import { typeLabel } from "../../utils/opportunityTypes";
 
 // =========================================================
 //                   MAIN COMPONENT
@@ -287,7 +264,7 @@ export default function FacultyDashboard() {
                 flexShrink: 0,
               }}
             >
-              {getIconForCategory(opp.Title)}
+              <OpportunityTypeIcon type={opp.Type} />
             </Box>
 
             <Box sx={{ minWidth: 0 }}>
@@ -295,6 +272,9 @@ export default function FacultyDashboard() {
                 sx={{ fontWeight: 700, color: "#111827", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
               >
                 {opp.Title}
+              </Typography>
+              <Typography variant="body2" sx={{ color: "#6B7280" }}>
+                {typeLabel(opp.Type)}
               </Typography>
             </Box>
           </Box>
