@@ -98,7 +98,8 @@ export default function Login() {
             <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>
               Welcome back!
             </Typography>
-            <Typography sx={{ opacity: 0.8, mb: 4 }}>
+            {/* maxWidth keeps the text clear of the curve */}
+            <Typography sx={{ opacity: 0.8, mb: 4, maxWidth: 280 }}>
               Log in to find opportunities and track your service hours.
             </Typography>
             <Typography variant="body2" sx={{ opacity: 0.8, mb: 1 }}>

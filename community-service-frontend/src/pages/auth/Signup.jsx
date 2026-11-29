@@ -232,7 +232,8 @@ export default function Signup() {
             <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>
               Join the Hub
             </Typography>
-            <Typography sx={{ opacity: 0.8, mb: 4 }}>
+            {/* maxWidth keeps the text clear of the curve */}
+            <Typography sx={{ opacity: 0.8, mb: 4, maxWidth: 280 }}>
               Create your account to find service opportunities and track your hours.
             </Typography>
             <Typography variant="body2" sx={{ opacity: 0.8, mb: 1 }}>

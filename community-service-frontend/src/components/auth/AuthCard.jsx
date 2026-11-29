@@ -7,8 +7,10 @@
 //
 // Desktop: frosted green side on the LEFT (side), the form on a white panel on
 // the RIGHT whose curved edge swings the opposite way from the Welcome page.
-// Phones: frosted green strip on top, a wavy white edge, then the form - laid
-// out in normal flow, so a long form (Signup) can never overlap the curve.
+// Below 1200px wide (phones, tablets, small laptops): frosted green strip on
+// top, a wavy white edge, then the form - laid out in normal flow, so neither
+// the side text nor a long form can ever overlap the curve. The side-by-side
+// curve starts at 1200px, where the side column is wide enough for its text.
 // The card rises in when the page opens (off for reduced-motion settings).
 // =============================================================================
 
@@ -25,12 +27,12 @@ export default function AuthCard({ side, children, onBack, minHeight = 520 }) {
     <Paper
       elevation={0}
       sx={{
-        width: { xs: "100%", sm: "92%", md: "84%" },
+        width: { xs: "100%", sm: "92%", lg: "84%" },
         maxWidth: 1100,
-        minHeight: { md: minHeight },
+        minHeight: { lg: minHeight },
         borderRadius: "40px",
         display: "flex",
-        flexDirection: { xs: "column", md: "row" },
+        flexDirection: { xs: "column", lg: "row" },
         overflow: "hidden",
         position: "relative",
         // Frosted glass, like the Welcome card
@@ -58,7 +60,7 @@ export default function AuthCard({ side, children, onBack, minHeight = 520 }) {
           inset: 0,
           width: "100%",
           height: "100%",
-          display: { xs: "none", md: "block" },
+          display: { xs: "none", lg: "block" },
           transform: "scaleX(-1)",
           filter: "drop-shadow(6px 0 18px rgba(0, 0, 0, 0.16))",
         }}
@@ -82,7 +84,7 @@ export default function AuthCard({ side, children, onBack, minHeight = 520 }) {
         sx={{
           position: "relative",
           zIndex: 1,
-          width: { xs: "100%", md: "34%" },
+          width: { xs: "100%", lg: "34%" },
           display: "flex",
           flexDirection: "column",
           justifyContent: "center",
@@ -90,8 +92,8 @@ export default function AuthCard({ side, children, onBack, minHeight = 520 }) {
           textAlign: "center",
           color: "#fff",
           px: 4,
-          pt: { xs: 8, md: 4 },
-          pb: { xs: 3, md: 4 },
+          pt: { xs: 8, lg: 4 },
+          pb: { xs: 3, lg: 4 },
         }}
       >
         {side}
@@ -103,7 +105,7 @@ export default function AuthCard({ side, children, onBack, minHeight = 520 }) {
         viewBox="0 0 100 20"
         preserveAspectRatio="none"
         aria-hidden="true"
-        sx={{ display: { xs: "block", md: "none" }, width: "100%", height: 40, mb: "-1px", position: "relative", zIndex: 1 }}
+        sx={{ display: { xs: "block", lg: "none" }, width: "100%", height: 40, mb: "-1px", position: "relative", zIndex: 1 }}
       >
         <path d="M0 20 L0 10 C18 2 34 4 50 9 C66 14 82 14 100 6 L100 20 Z" fill="#fff" />
       </Box>
@@ -113,14 +115,14 @@ export default function AuthCard({ side, children, onBack, minHeight = 520 }) {
         sx={{
           position: "relative",
           zIndex: 1,
-          width: { xs: "100%", md: "50%" },
-          ml: { md: "auto" },
-          bgcolor: { xs: "#fff", md: "transparent" },
+          width: { xs: "100%", lg: "50%" },
+          ml: { lg: "auto" },
+          bgcolor: { xs: "#fff", lg: "transparent" },
           display: "flex",
           flexDirection: "column",
           justifyContent: "center",
-          px: { xs: 3, sm: 5, md: 6 },
-          py: { xs: 3, md: 5 },
+          px: { xs: 3, sm: 5, lg: 6 },
+          py: { xs: 3, lg: 5 },
         }}
       >
         {children}
