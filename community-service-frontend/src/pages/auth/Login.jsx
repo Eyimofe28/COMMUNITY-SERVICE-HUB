@@ -16,13 +16,17 @@
 // REUSABILITY: uses the shared api client, session helpers and error formatter.
 // =============================================================================
 
-import { Box, Button, TextField, Typography, Paper, Link, IconButton, Alert, AlertTitle } from "@mui/material";
-import ArrowBackIosNewIcon from "@mui/icons-material/ArrowBackIosNew";
+import { Box, Button, TextField, Typography, Alert, AlertTitle } from "@mui/material";
 import { useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import api, { getErrorMessage } from "../../api/axios";
 import { saveSession, dashboardPathFor, takeLoginNotice } from "../../utils/auth";
 import PasswordField from "../../components/PasswordField";
+import AuthBackground from "../../components/auth/AuthBackground";
+import AuthCard from "../../components/auth/AuthCard";
+import TreeBlob from "../../components/auth/TreeBlob";
+import ArrowButton from "../../components/auth/ArrowButton";
+import useGrowTransition from "../../components/auth/useGrowTransition";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -30,6 +34,9 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // After a successful login a circle grows from the button into the dashboard
+  const submitRef = useRef(null);
+  const { grow, overlay } = useGrowTransition();
 
   // Message shown in the card - starts with any notice left for this page
   // (e.g. "Account created", "Your session has expired")
@@ -55,10 +62,17 @@ export default function Login() {
         password,
       });
 
-      // Save { token, role, userId, firstName } and go to the right dashboard
+      // Save { token, role, userId, firstName }, then grow into the dashboard
+      // (its light grey background) and open it
       saveSession(res.data);
-      navigate(dashboardPathFor(res.data.role));
+      grow(submitRef.current, {
+        from: "#0B3D2E",
+        to: "#F5F5F7",
+        onDone: () => navigate(dashboardPathFor(res.data.role)),
+      });
+
     } catch (error) {
+      setSubmitting(false);
       // Account approval (P5a): correct password, but the account is pending
       // (amber - a waiting state) or declined (red). Other errors stay red.
       const data = error.response?.data;
@@ -71,120 +85,76 @@ export default function Login() {
         return;
       }
       setStatus({ type: "error", text: getErrorMessage(error, "Login failed. Please try again.") });
-    } finally {
-      setSubmitting(false);
     }
   };
 
   return (
-    <Box
-      sx={{
-        height: "100vh",
-        background: "#0B3D2E",
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-      }}
-    >
-      <Paper
-        component="form"
-        noValidate
-        onSubmit={handleLogin}
-        elevation={0}
-        sx={{
-          width: "90%",
-          maxWidth: 500,
-          padding: 5,
-          borderRadius: "25px",
-          background: "#fff",
-          position: "relative",
-          animation: "float 4s ease-in-out infinite",
-
-          // Green glow around card ✨
-          boxShadow: "0 0 25px 5px rgba(0, 255, 140, 1)",
-
-          "@keyframes float": {
-            "0%": { transform: "translateY(0px)" },
-            "50%": { transform: "translateY(-12px)" },
-            "100%": { transform: "translateY(0px)" },
-          },
-        }}
+    <AuthBackground>
+      <AuthCard
+        onBack={() => navigate("/welcome")}
+        side={
+          <>
+            <TreeBlob width="78%" maxWidth={230} sx={{ mb: 3 }} />
+            <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>
+              Welcome back!
+            </Typography>
+            {/* maxWidth keeps the text clear of the curve */}
+            <Typography sx={{ opacity: 0.8, mb: 4, maxWidth: 280 }}>
+              Log in to find opportunities and track your service hours.
+            </Typography>
+            <Typography variant="body2" sx={{ opacity: 0.8, mb: 1 }}>
+              New here?
+            </Typography>
+            <Button
+              variant="outlined"
+              onClick={() => navigate("/signup")}
+              sx={{ color: "#fff", borderColor: "rgba(255,255,255,0.8)", borderRadius: "12px", textTransform: "none", fontWeight: 600, px: 3 }}
+            >
+              Create an account
+            </Button>
+          </>
+        }
       >
-        {/* BACK BUTTON */}
-        <IconButton
-          onClick={() => navigate("/welcome")}
-          sx={{
-            position: "absolute",
-            top: 20,
-            left: 20,
-            color: "#0B3D2E",
-          }}
-        >
-          <ArrowBackIosNewIcon />
-        </IconButton>
+        <Box component="form" noValidate onSubmit={handleLogin}>
+          <Typography variant="h4" sx={{ mb: 0.5, fontWeight: 800, color: "#0B3D2E" }}>
+            Log in
+          </Typography>
+          <Typography sx={{ color: "#6B7280", mb: 3 }}>Use your MVSU email and password.</Typography>
 
-        <Typography
-          variant="h4"
-          sx={{ textAlign: "center", mb: 4, fontWeight: "700", color: "#0B3D2E" }}
-        >
-          Login
-        </Typography>
+          {status && (
+            <Alert severity={status.type} sx={{ mb: 2, borderRadius: "12px" }}>
+              {status.title && <AlertTitle sx={{ fontWeight: 700 }}>{status.title}</AlertTitle>}
+              {status.text}
+            </Alert>
+          )}
 
-        {status && (
-          <Alert severity={status.type} sx={{ mb: 2 }}>
-            {status.title && <AlertTitle sx={{ fontWeight: 700 }}>{status.title}</AlertTitle>}
-            {status.text}
-          </Alert>
-        )}
+          <TextField
+            fullWidth
+            label="Email"
+            type="email"
+            autoComplete="username"
+            variant="outlined"
+            sx={{ mb: 2 }}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
 
-        <TextField
-          fullWidth
-          label="Email"
-          type="email"
-          autoComplete="username"
-          variant="outlined"
-          sx={{ mb: 2 }}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
+          <PasswordField
+            fullWidth
+            label="Password"
+            autoComplete="current-password"
+            variant="outlined"
+            sx={{ mb: 3 }}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
 
-        <PasswordField
-          fullWidth
-          label="Password"
-          autoComplete="current-password"
-          variant="outlined"
-          sx={{ mb: 3 }}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-
-        <Button
-          type="submit"
-          variant="contained"
-          fullWidth
-          disabled={submitting}
-          sx={{
-            background: "#0B3D2E",
-            py: 1.4,
-            borderRadius: "10px",
-            fontWeight: "bold",
-            "&:hover": { background: "#0d4d38" },
-          }}
-        >
-          {submitting ? "Logging in..." : "LOGIN"}
-        </Button>
-
-        <Typography sx={{ textAlign: "center", mt: 3 }}>
-          Don’t have an account?{" "}
-          <Link
-            onClick={() => navigate("/signup")}
-            underline="hover"
-            sx={{ cursor: "pointer", fontWeight: "bold" }}
-          >
-            Sign up
-          </Link>
-        </Typography>
-      </Paper>
-    </Box>
+          <ArrowButton ref={submitRef} type="submit" disabled={submitting}>
+            {submitting ? "Logging in..." : "Log in"}
+          </ArrowButton>
+        </Box>
+      </AuthCard>
+      {overlay}
+    </AuthBackground>
   );
 }

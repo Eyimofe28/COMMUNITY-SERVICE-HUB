@@ -15,17 +15,13 @@
 // button simply opens the Welcome page.
 // =============================================================================
 
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, Typography, Fade, ButtonBase } from "@mui/material";
 import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
+import useGrowTransition from "../../components/auth/useGrowTransition";
 
 const SIZE = 140; // button diameter in px
-const EXPAND_MS = 650; // click animation length
 const DARK_GREEN = "#0B3D2E"; // Welcome page background
-
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 // Small leaf matching the site icon (green leaf with a vein)
 function Leaf(props) {
@@ -39,25 +35,10 @@ function Leaf(props) {
 
 export default function Splash() {
   const navigate = useNavigate();
-  // Where the click animation starts (button centre on screen), or null
-  const [expandFrom, setExpandFrom] = useState(null);
-
-  const handleClick = (e) => {
-    if (expandFrom) return; // already on its way
-    if (prefersReducedMotion()) {
-      navigate("/welcome");
-      return;
-    }
-    const rect = e.currentTarget.getBoundingClientRect();
-    setExpandFrom({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
-    // Navigate when the circle has filled the screen
-    setTimeout(() => navigate("/welcome"), EXPAND_MS);
-  };
-
-  // Scale needed for a SIZE circle at the click point to cover the whole window
-  const coverScale = expandFrom
-    ? (2 * Math.hypot(Math.max(expandFrom.x, window.innerWidth - expandFrom.x), Math.max(expandFrom.y, window.innerHeight - expandFrom.y))) / SIZE + 0.2
-    : 1;
+  // Click: shared grow transition (components/auth/useGrowTransition.jsx)
+  const { grow, overlay } = useGrowTransition();
+  const handleClick = (e) =>
+    grow(e.currentTarget, { from: "#fff", to: DARK_GREEN, onDone: () => navigate("/welcome") });
 
   const ring = (delay) => ({
     position: "absolute",
@@ -162,27 +143,7 @@ export default function Splash() {
         </Fade>
 
         {/* CLICK: circle grows from the button, white -> dark green, to fill the screen */}
-        {expandFrom && (
-          <Box
-            aria-hidden="true"
-            sx={{
-              position: "fixed",
-              zIndex: 1300,
-              width: SIZE,
-              height: SIZE,
-              left: expandFrom.x - SIZE / 2,
-              top: expandFrom.y - SIZE / 2,
-              borderRadius: "50%",
-              pointerEvents: "none",
-              animation: `splashExpand ${EXPAND_MS}ms cubic-bezier(0.65, 0, 0.35, 1) forwards`,
-              "@keyframes splashExpand": {
-                "0%": { transform: "scale(1)", backgroundColor: "#fff" },
-                "45%": { backgroundColor: "#fff" },
-                "100%": { transform: `scale(${coverScale})`, backgroundColor: DARK_GREEN },
-              },
-            }}
-          />
-        )}
+        {overlay}
       </Box>
     </Fade>
   );
