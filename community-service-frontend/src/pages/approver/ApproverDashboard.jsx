@@ -9,7 +9,6 @@ import {
   Divider,
   Tabs,
   Tab,
-  Alert,
   Avatar,
 } from "@mui/material";
 
@@ -24,6 +23,8 @@ import FacultySidebar from "../faculty/FacultySidebar";
 import { formatDate, formatTimeRange, hasStarted } from "../../utils/dates";
 import { getErrorMessage } from "../../api/axios";
 import SearchField from "../../components/SearchField";
+import LoadError from "../../components/LoadError";
+import { useFeedback } from "../../components/Feedback";
 import { ApproverRoleCard } from "../../components/ApproverRole";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
@@ -41,23 +42,28 @@ export default function ApproverDashboard() {
   const [tab, setTab] = useState(0);
   // Text in the header search box (L1); filters the list in every tab
   const [search, setSearch] = useState("");
-  // Result of the last approve/reject, shown above the tabs
-  const [status, setStatus] = useState(null);
+  // Approve / reject results are toasts; a list that fails to load shows an
+  // error card in its tab: { pending, approved, rejected } -> message or ""
+  const feedback = useFeedback();
+  const [loadErrors, setLoadErrors] = useState({ pending: "", approved: "", rejected: "" });
+  const setLoadError = (list, message) => setLoadErrors((prev) => ({ ...prev, [list]: message }));
 
   // Get Pending opportunities
   const loadPending = async () => {
+    setLoadError("pending", "");
     try {
       const res = await api.get(
         "/opportunity/pending"
       );
       setPending(res.data.pending || []);
     } catch (err) {
-      console.error("Pending Load Error:", err);
+      setLoadError("pending", getErrorMessage(err, "Failed to load pending opportunities."));
     }
   };
 
   // Get Approved opportunities
   const loadApproved = async () => {
+    setLoadError("approved", "");
     try {
       const res = await api.get(
             "/opportunity/approved-by-me"
@@ -65,25 +71,28 @@ export default function ApproverDashboard() {
 
       setApproved(res.data.approved || []);
     } catch (err) {
-      console.error("Approved Load Error:", err);
+      setLoadError("approved", getErrorMessage(err, "Failed to load the opportunities you approved."));
     }
   };
     // Get Rejected opportunities
     const loadRejected = async () => {
+    setLoadError("rejected", "");
     try {
         const res = await api.get(
         "/opportunity/rejected-by-me"
         );
         setRejected(res.data.rejected || []);
     } catch (err) {
-        console.error("Rejected Load Error:", err);
+        setLoadError("rejected", getErrorMessage(err, "Failed to load the opportunities you rejected."));
     }
     };
 
+    // Load the three lists once when the page opens (actions reload them)
     useEffect(() => {
     loadPending();
     loadApproved();
     loadRejected();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
   const reject = async () => {
@@ -94,9 +103,9 @@ export default function ApproverDashboard() {
         `/opportunity/approve/${selectedOpp.Opportunity_ID}`,
         { status: "Rejected", rejectionReason }
         );
-        setStatus({ type: "success", text: `"${selectedOpp.Title}" was rejected.` });
+        feedback.success(`"${selectedOpp.Title}" was rejected.`);
     } catch (err) {
-        setStatus({ type: "error", text: getErrorMessage(err, "Failed to reject the opportunity.") });
+        feedback.error(getErrorMessage(err, "Failed to reject the opportunity."));
     } finally {
         setRejectModalOpen(false);
         setRejectionReason("");
@@ -114,9 +123,9 @@ export default function ApproverDashboard() {
         `/opportunity/approve/${opp.Opportunity_ID}`,
         { status: "Approved" }
       );
-      setStatus({ type: "success", text: `"${opp.Title}" was approved.` });
+      feedback.success(`"${opp.Title}" was approved.`);
     } catch (err) {
-      setStatus({ type: "error", text: getErrorMessage(err, "Failed to approve the opportunity.") });
+      feedback.error(getErrorMessage(err, "Failed to approve the opportunity."));
     } finally {
       loadPending();
       loadApproved();
@@ -180,12 +189,6 @@ export default function ApproverDashboard() {
         {/* What approvers can and can't do (collapsible) */}
         <ApproverRoleCard />
 
-        {/* Result of the last approve / reject */}
-        {status && (
-          <Alert severity={status.type} sx={{ mt: 3, flexShrink: 0 }} onClose={() => setStatus(null)}>
-            {status.text}
-          </Alert>
-        )}
 
         {/* NAV TABS */}
         <Tabs
@@ -210,7 +213,9 @@ export default function ApproverDashboard() {
           {/* TAB CONTENT */}
           {tab === 0 && (
             <>
-              {pending.length === 0 ? (
+              {loadErrors.pending ? (
+                <LoadError message={loadErrors.pending} onRetry={loadPending} sx={{ mt: 2 }} />
+              ) : pending.length === 0 ? (
                 <Typography sx={{ color: "#6B7280", mt: 2 }}>
                   No pending opportunities.
                 </Typography>
@@ -309,7 +314,9 @@ export default function ApproverDashboard() {
 
           {tab === 1 && (
             <>
-              {approved.length === 0 ? (
+              {loadErrors.approved ? (
+                <LoadError message={loadErrors.approved} onRetry={loadApproved} sx={{ mt: 2 }} />
+              ) : approved.length === 0 ? (
                 <Typography sx={{ color: "#6B7280", mt: 2 }}>
                   No approved opportunities yet.
                 </Typography>
@@ -374,7 +381,9 @@ export default function ApproverDashboard() {
 
           {tab === 2 && (
             <>
-              {rejected.length === 0 ? (
+              {loadErrors.rejected ? (
+                <LoadError message={loadErrors.rejected} onRetry={loadRejected} sx={{ mt: 2 }} />
+              ) : rejected.length === 0 ? (
                 <Typography sx={{ color: "#6B7280", mt: 2 }}>
                   No rejected opportunities yet.
                 </Typography>

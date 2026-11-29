@@ -1,6 +1,6 @@
 // src/pages/CompletedOpportunities.jsx
-import { useEffect, useState } from "react";
-import api from "../../api/axios";
+import { useCallback, useEffect, useState } from "react";
+import api, { getErrorMessage } from "../../api/axios";
 
 import {
   Box,
@@ -16,6 +16,7 @@ import {
 import StudentSidebar from "./StudentSidebar";
 import { formatDate, formatTimeRange, formatHours, attendanceCorrectableUntil } from "../../utils/dates";
 import SearchField from "../../components/SearchField";
+import LoadError from "../../components/LoadError";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
 import { typeLabel } from "../../utils/opportunityTypes";
@@ -35,8 +36,12 @@ export default function CompletedOpportunities() {
 
   const TOTAL_REQUIRED_HOURS = 60;
 
-  useEffect(() => {
-    const fetchCompleted = async () => {
+  const [loadError, setLoadError] = useState("");
+
+  // History (also used by "Try again")
+  const fetchCompleted = useCallback(async () => {
+      setLoading(true);
+      setLoadError("");
       try {
         const res = await api.get(
           "/opportunity/my-registrations"
@@ -48,15 +53,16 @@ export default function CompletedOpportunities() {
         const all = [...(res.data.opportunities || [])].reverse();
         setCompleted(all.filter((opp) => opp.Attended === true));
         setMissed(all.filter((opp) => opp.Attended === false));
-      } catch (error) {
-        console.error("Error fetching completed:", error);
+      } catch (err) {
+        setLoadError(getErrorMessage(err, "Failed to load your service history."));
       } finally {
         setLoading(false);
       }
-    };
+  }, []);
 
+  useEffect(() => {
     fetchCompleted();
-  }, [token]);
+  }, [token, fetchCompleted]);
 
   const totalHours = completed.reduce((sum, opp) => sum + Number(opp.Hours_Earned || 0), 0);
 
@@ -100,6 +106,10 @@ export default function CompletedOpportunities() {
           <SearchField value={search} onChange={setSearch} placeholder="Search history" />
         </Box>
 
+        {loadError ? (
+          <LoadError message={loadError} onRetry={fetchCompleted} />
+        ) : (
+        <>
         {/* LIVE HOURS TRACKER */}
         <Paper
           elevation={0}
@@ -355,6 +365,8 @@ export default function CompletedOpportunities() {
               );
             })
           )
+        )}
+        </>
         )}
       </Box>
     </Box>

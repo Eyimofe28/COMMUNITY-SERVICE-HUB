@@ -10,12 +10,13 @@
 // API: GET /opportunity/my-registrations, GET /communication/:opportunityId
 // =============================================================================
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import api, { getErrorMessage } from "../../api/axios";
-import { Box, Paper, Typography, Divider, CircularProgress, Alert } from "@mui/material";
+import { Box, Paper, Typography, Divider, CircularProgress } from "@mui/material";
 
 import StudentSidebar from "./StudentSidebar";
 import SearchField from "../../components/SearchField";
+import LoadError from "../../components/LoadError";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 import { formatDate, formatTimestamp } from "../../utils/dates";
 
@@ -25,33 +26,44 @@ export default function StudentMessages() {
   const [activeOpportunity, setActiveOpportunity] = useState(null);
   const [announcements, setAnnouncements] = useState([]);
   const [loadingAnnouncements, setLoadingAnnouncements] = useState(false);
-  const [error, setError] = useState("");
+  // Load failures show where the list would be (with "Try again")
+  const [registrationsError, setRegistrationsError] = useState("");
+  const [announcementsError, setAnnouncementsError] = useState("");
   // Text in the search box above the opportunity list (L1)
   const [search, setSearch] = useState("");
 
   // Opportunities the student is registered for
-  useEffect(() => {
+  const loadRegistrations = useCallback(() => {
+    setLoading(true);
+    setRegistrationsError("");
     api
       .get("/opportunity/my-registrations")
       .then((res) => setRegistrations(res.data.opportunities || []))
-      .catch((err) => setError(getErrorMessage(err, "Failed to load your opportunities.")))
+      .catch((err) => setRegistrationsError(getErrorMessage(err, "Failed to load your opportunities.")))
       .finally(() => setLoading(false));
   }, []);
 
-  // Announcements for the selected opportunity
   useEffect(() => {
-    if (!activeOpportunity) return;
+    loadRegistrations();
+  }, [loadRegistrations]);
+
+  // Announcements for the selected opportunity (also used by "Try again")
+  const loadAnnouncements = useCallback((opportunityId) => {
     setLoadingAnnouncements(true);
-    setError("");
+    setAnnouncementsError("");
     api
-      .get(`/communication/${activeOpportunity}`)
+      .get(`/communication/${opportunityId}`)
       .then((res) => setAnnouncements(res.data.messages || []))
       .catch((err) => {
         setAnnouncements([]);
-        setError(getErrorMessage(err, "Failed to load announcements."));
+        setAnnouncementsError(getErrorMessage(err, "Failed to load announcements."));
       })
       .finally(() => setLoadingAnnouncements(false));
-  }, [activeOpportunity]);
+  }, []);
+
+  useEffect(() => {
+    if (activeOpportunity) loadAnnouncements(activeOpportunity);
+  }, [activeOpportunity, loadAnnouncements]);
 
   const selectedOpp = registrations.find((o) => o.Opportunity_ID === activeOpportunity);
   const visibleRegistrations = registrations.filter((opp) =>
@@ -88,6 +100,8 @@ export default function StudentMessages() {
             <Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
               <CircularProgress size={24} />
             </Box>
+          ) : registrationsError ? (
+            <LoadError message={registrationsError} onRetry={loadRegistrations} />
           ) : registrations.length === 0 ? (
             <Typography sx={{ color: "#6B7280" }}>You are not registered for any opportunities.</Typography>
           ) : visibleRegistrations.length === 0 ? (
@@ -127,12 +141,6 @@ export default function StudentMessages() {
 
           <Divider sx={{ my: 2 }} />
 
-          {error && (
-            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError("")}>
-              {error}
-            </Alert>
-          )}
-
           <Box sx={{ flex: 1, overflowY: "auto", pr: 1 }}>
             {!activeOpportunity ? (
               <Typography sx={{ color: "#9CA3AF" }}>
@@ -142,6 +150,8 @@ export default function StudentMessages() {
               <Box sx={{ display: "flex", justifyContent: "center", mt: 4 }}>
                 <CircularProgress size={28} />
               </Box>
+            ) : announcementsError ? (
+              <LoadError message={announcementsError} onRetry={() => loadAnnouncements(activeOpportunity)} />
             ) : announcements.length === 0 ? (
               <Typography sx={{ color: "#9CA3AF" }}>No announcements yet. Check back soon!</Typography>
             ) : (

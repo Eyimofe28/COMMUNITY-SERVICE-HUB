@@ -1,5 +1,5 @@
 // src/pages/StudentDashboard.jsx
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import api, { getErrorMessage } from "../../api/axios";
 import {
   Box,
@@ -22,6 +22,8 @@ import StudentSidebar from "./StudentSidebar";
 import Modal from "@mui/material/Modal";
 import { formatDate, formatTimeRange, formatHours } from "../../utils/dates";
 import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
+import LoadError from "../../components/LoadError";
+import { useFeedback } from "../../components/Feedback";
 import { typeLabel } from "../../utils/opportunityTypes";
 
 export default function StudentDashboard() {
@@ -36,10 +38,10 @@ export default function StudentDashboard() {
   const token = localStorage.getItem("token");
   const firstName = localStorage.getItem("firstName") || "Student";
   const [showModal, setShowModal] = useState(false);
+  const feedback = useFeedback();
 
-  // ---- Fetch approved opportunities ----
-  useEffect(() => {
-  const fetchData = async () => {
+  // ---- Fetch approved opportunities (also used by "Try again") ----
+  const fetchData = useCallback(async () => {
     setLoading(true);
     setError("");
 
@@ -70,17 +72,15 @@ export default function StudentDashboard() {
       setOpportunities(filtered);
 
     } catch (err) {
-      console.error("Fetch opportunities error:", err);
-      setError(
-        err.response?.data?.message || "Failed to load opportunities."
-      );
+      setError(getErrorMessage(err, "Failed to load opportunities."));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  if (token) fetchData();
-}, [token]);
+  useEffect(() => {
+    if (token) fetchData();
+  }, [token, fetchData]);
 
   // ---- Register for an opportunity ----
   const handleRegister = async (opportunityId) => {
@@ -104,7 +104,6 @@ export default function StudentDashboard() {
     setShowModal(true);
 
   } catch (err) {
-    console.error("Register error:", err);
     // 409 = it filled up since the list was loaded: show it as full
     if (err.response?.status === 409) {
       setOpportunities(prev =>
@@ -113,7 +112,7 @@ export default function StudentDashboard() {
         )
       );
     }
-    alert(getErrorMessage(err, "Failed to register."));
+    feedback.error(getErrorMessage(err, "Failed to register."));
   } finally {
     setRegisteringId(null);
   }
@@ -263,9 +262,7 @@ export default function StudentDashboard() {
             <CircularProgress />
           </Box>
         ) : error ? (
-          <Typography color="error" sx={{ mt: 2 }}>
-            {error}
-          </Typography>
+          <LoadError message={error} onRetry={fetchData} />
         ) : opportunities.length === 0 ? (
           <Typography sx={{ mt: 2, color: "#6B7280" }}>
             🎉 You have registered for all available opportunities.  

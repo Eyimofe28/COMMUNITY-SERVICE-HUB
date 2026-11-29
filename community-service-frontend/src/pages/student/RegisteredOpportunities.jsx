@@ -1,5 +1,5 @@
 // src/pages/RegisteredOpportunities.jsx
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import api from "../../api/axios";
 
 import {
@@ -19,6 +19,8 @@ import StudentSidebar from "./StudentSidebar";
 import { formatDate, formatTimeRange, formatHours, hasStarted } from "../../utils/dates";
 import { getErrorMessage } from "../../api/axios";
 import SearchField from "../../components/SearchField";
+import LoadError from "../../components/LoadError";
+import { useFeedback } from "../../components/Feedback";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
 import { typeLabel } from "../../utils/opportunityTypes";
@@ -32,10 +34,13 @@ export default function RegisteredOpportunities() {
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState(null);
   const [unregisteringId, setUnregisteringId] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const feedback = useFeedback();
 
-  // Fetch registered opportunities
-  useEffect(() => {
-  const fetchRegistered = async () => {
+  // Fetch registered opportunities (also used by "Try again")
+  const fetchRegistered = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
     try {
       const res = await api.get(
         "/opportunity/my-registrations"
@@ -49,15 +54,16 @@ export default function RegisteredOpportunities() {
       );
 
       setRegistered(notCompleted);
-    } catch (error) {
-      console.error("Error fetching registered:", error);
+    } catch (err) {
+      setLoadError(getErrorMessage(err, "Failed to load your registered opportunities."));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  fetchRegistered();
-}, [token]);
+  useEffect(() => {
+    fetchRegistered();
+  }, [token, fetchRegistered]);
 
   // ---- UNREGISTER FUNCTION ----
   const handleUnregister = async (opportunityId) => {
@@ -71,9 +77,9 @@ export default function RegisteredOpportunities() {
 
       // Remove opportunity from UI instantly
       setRegistered((prev) => prev.filter((opp) => opp.Opportunity_ID !== opportunityId));
-      alert("You have been unregistered.");
+      feedback.success("You have been unregistered.");
     } catch (err) {
-      alert(getErrorMessage(err, "Failed to unregister."));
+      feedback.error(getErrorMessage(err, "Failed to unregister."));
     } finally {
       setUnregisteringId(null);
     }
@@ -139,6 +145,8 @@ export default function RegisteredOpportunities() {
           <Box sx={{ display: "flex", justifyContent: "center", mt: 10 }}>
             <CircularProgress />
           </Box>
+        ) : loadError ? (
+          <LoadError message={loadError} onRetry={fetchRegistered} />
         ) : registered.length === 0 ? (
           <Typography sx={{ textAlign: "center", color: "#6B7280", mt: 5 }}>
             You have not registered for any opportunities yet.

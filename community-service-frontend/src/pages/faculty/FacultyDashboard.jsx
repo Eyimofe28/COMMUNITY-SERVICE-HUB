@@ -26,7 +26,6 @@ import {
   Tabs,
   Tab,
   Button,
-  Alert,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -40,6 +39,8 @@ import { getSession } from "../../utils/auth";
 import greetingsImg from "./greetings.png";
 import { formatDate, formatTimeRange, formatHours, hasStarted } from "../../utils/dates";
 import SearchField from "../../components/SearchField";
+import LoadError from "../../components/LoadError";
+import { useFeedback } from "../../components/Feedback";
 import { ApproverRoleNote, ApproverNothingYet, isApproverSession } from "../../components/ApproverRole";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
@@ -64,8 +65,9 @@ export default function FacultyDashboard() {
   // Reason typed in the cancel dialog (shown to registered students)
   const [cancelReason, setCancelReason] = useState("");
   const [acting, setActing] = useState(false);
-  // Result of the last action: { type: "success" | "error", text }
-  const [status, setStatus] = useState(null);
+  // Action results are shown as toasts; a failed load is shown in the list area
+  const feedback = useFeedback();
+  const [loadError, setLoadError] = useState("");
 
   const [loading, setLoading] = useState(true);
   // Selected tab: 0 = Pending, 1 = Approved, 2 = Rejected, 3 = Cancelled
@@ -88,6 +90,7 @@ export default function FacultyDashboard() {
   // into the four tabs. Runs when the page opens and again after an action.
   const fetchSubmissions = async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const res = await api.get("/opportunity/my-submissions");
 
@@ -99,7 +102,7 @@ export default function FacultyDashboard() {
       setRejected(rows.filter((o) => o.Approval_Status === "Rejected"));
       setCancelled(rows.filter((o) => o.Approval_Status === "Cancelled"));
     } catch (err) {
-      console.error("My Submissions Load Error:", err);
+      setLoadError(getErrorMessage(err, "Failed to load your opportunities."));
     } finally {
       setLoading(false);
     }
@@ -120,11 +123,11 @@ export default function FacultyDashboard() {
         type === "withdraw"
           ? await api.delete(`/opportunity/${opp.Opportunity_ID}`)
           : await api.patch(`/opportunity/${opp.Opportunity_ID}/cancel`, { reason: cancelReason });
-      setStatus({ type: "success", text: res.data.message });
+      feedback.success(res.data.message);
       setExpandedId(null);
       await fetchSubmissions();
     } catch (err) {
-      setStatus({ type: "error", text: getErrorMessage(err, `Failed to ${type} the opportunity.`) });
+      feedback.error(getErrorMessage(err, `Failed to ${type} the opportunity.`));
     } finally {
       setActing(false);
       setAction(null);
@@ -416,13 +419,6 @@ export default function FacultyDashboard() {
         {/* Approvers only: why this page lists only their earlier opportunities */}
         <ApproverRoleNote page="dashboard" sx={{ mb: 2 }} />
 
-        {/* Result of the last withdraw / cancel */}
-        {status && (
-          <Alert severity={status.type} sx={{ mb: 2 }} onClose={() => setStatus(null)}>
-            {status.text}
-          </Alert>
-        )}
-
         {/* ---- TABS ---- */}
         <Tabs
           value={tab}
@@ -442,6 +438,8 @@ export default function FacultyDashboard() {
         <Box sx={{ flex: 1, overflow: "auto", pr: 2 }}>
           {loading ? (
             <CircularProgress />
+          ) : loadError ? (
+            <LoadError message={loadError} onRetry={fetchSubmissions} />
           ) : isApproverSession() && pending.length + approved.length + rejected.length + cancelled.length === 0 ? (
             <ApproverNothingYet />
           ) : tabData.length > 0 && currentData.length === 0 ? (

@@ -17,7 +17,6 @@ import {
   Paper,
   Typography,
   Button,
-  Alert,
   Stack,
   Divider,
   Tabs,
@@ -33,6 +32,8 @@ import {
 
 import api, { getErrorMessage } from "../api/axios";
 import { formatDate, formatTimeRange, formatHours, hasStarted } from "../utils/dates";
+import LoadError from "./LoadError";
+import { useFeedback } from "./Feedback";
 
 // Tabs: label + which Approval_Status it shows (null = all)
 const TABS = [
@@ -63,15 +64,17 @@ export default function OpportunitiesOverviewCard() {
   // Opportunity being rejected (opens the reason dialog) and the typed reason
   const [rejectTarget, setRejectTarget] = useState(null);
   const [reason, setReason] = useState("");
-  // Result of the last action: { type, text }
-  const [status, setStatus] = useState(null);
+  // Action results are toasts; a failed load shows an error card with Try again
+  const feedback = useFeedback();
+  const [loadError, setLoadError] = useState("");
 
   const loadOpportunities = async () => {
+    setLoadError("");
     try {
       const res = await api.get("/admin/opportunities");
       setOpportunities(res.data.opportunities || []);
     } catch (err) {
-      setStatus({ type: "error", text: getErrorMessage(err, "Failed to load opportunities.") });
+      setLoadError(getErrorMessage(err, "Failed to load opportunities."));
     } finally {
       setLoading(false);
     }
@@ -90,9 +93,9 @@ export default function OpportunitiesOverviewCard() {
         action === "approve"
           ? await api.patch(`/admin/opportunity/${opp.Opportunity_ID}/approve`)
           : await api.patch(`/admin/opportunity/${opp.Opportunity_ID}/reject`, { reason });
-      setStatus({ type: "success", text: `"${opp.Title}": ${res.data.message}` });
+      feedback.success(`"${opp.Title}": ${res.data.message}`);
     } catch (err) {
-      setStatus({ type: "error", text: getErrorMessage(err, `Failed to ${action} the opportunity.`) });
+      feedback.error(getErrorMessage(err, `Failed to ${action} the opportunity.`));
     } finally {
       setBusyId(null);
       setRejectTarget(null);
@@ -117,11 +120,6 @@ export default function OpportunitiesOverviewCard() {
         Every opportunity in the system. You can approve or reject pending ones.
       </Typography>
 
-      {status && (
-        <Alert severity={status.type} sx={{ mt: 2 }} onClose={() => setStatus(null)}>
-          {status.text}
-        </Alert>
-      )}
 
       <Tabs value={tab} onChange={(e, v) => setTab(v)} sx={{ mt: 1 }}>
         {TABS.map((t) => (
@@ -129,7 +127,9 @@ export default function OpportunitiesOverviewCard() {
         ))}
       </Tabs>
 
-      {loading ? (
+      {loadError ? (
+        <LoadError message={loadError} onRetry={() => { setLoading(true); loadOpportunities(); }} sx={{ mt: 2 }} />
+      ) : loading ? (
         <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
           <CircularProgress size={28} />
         </Box>
