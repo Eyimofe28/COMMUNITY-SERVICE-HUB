@@ -31,7 +31,6 @@ import {
   TextField,
   Button,
   Grid,
-  IconButton,
   Modal,
   Tooltip,
   MenuItem,
@@ -39,7 +38,6 @@ import {
   CircularProgress,
 } from "@mui/material";
 
-import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
 import FacultySidebar from "./FacultySidebar";
 import {
@@ -262,11 +260,6 @@ export default function FacultyCreateOpportunity() {
           <Typography variant="h5" sx={{ fontWeight: 700 }}>
             {TEXT.heading}
           </Typography>
-
-          {/* Search button - decorative for now, not connected yet (task L1) */}
-          <IconButton sx={{ bgcolor: "#F3F4F6", width: 44, height: 44 }}>
-            <SearchRoundedIcon />
-          </IconButton>
         </Box>
 
         {/* BANNER */}

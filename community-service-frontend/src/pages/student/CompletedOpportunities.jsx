@@ -6,9 +6,6 @@ import {
   Box,
   Paper,
   Typography,
-  IconButton,
-  Avatar,
-  Stack,
   Divider,
   CircularProgress,
   Tabs,
@@ -17,7 +14,6 @@ import {
 } from "@mui/material";
 
 import SchoolRoundedIcon from "@mui/icons-material/SchoolRounded";
-import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 
 import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
 import CleaningServicesRoundedIcon from "@mui/icons-material/CleaningServicesRounded";
@@ -25,9 +21,10 @@ import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
 import VolunteerActivismRoundedIcon from "@mui/icons-material/VolunteerActivismRounded";
 import WorkOutlineRoundedIcon from "@mui/icons-material/WorkOutlineRounded";
 
-import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import StudentSidebar from "./StudentSidebar";
 import { formatDate, formatTimeRange, formatHours, attendanceCorrectableUntil } from "../../utils/dates";
+import SearchField from "../../components/SearchField";
+import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 
 
 function getIconForCategory(category) {
@@ -44,7 +41,6 @@ function getIconForCategory(category) {
 
 export default function CompletedOpportunities() {
   const token = localStorage.getItem("token");
-  const firstName = localStorage.getItem("firstName") || "Student";
 
   const [completed, setCompleted] = useState([]);
   // Past opportunities the student was marked absent from (earn 0 hours)
@@ -52,6 +48,9 @@ export default function CompletedOpportunities() {
   // 0 = Completed tab, 1 = Missed tab
   const [tab, setTab] = useState(0);
   const [loading, setLoading] = useState(true);
+  // Text in the header search box (L1). Filters the history lists only; the
+  // hours total and the tab counts always include everything.
+  const [search, setSearch] = useState("");
 
   const TOTAL_REQUIRED_HOURS = 60;
 
@@ -86,6 +85,16 @@ export default function CompletedOpportunities() {
     100
   );
 
+  // History entries matching the search box (all of them when it is empty)
+  const matches = (opp) => matchesSearch(opp, search, OPPORTUNITY_SEARCH_FIELDS);
+  const visibleCompleted = completed.filter(matches);
+  const visibleMissed = missed.filter(matches);
+  const noMatches = (
+    <Typography sx={{ color: "#6B7280", textAlign: "center", mt: 5 }}>
+      Nothing in this tab matches "{search}".
+    </Typography>
+  );
+
 
   return (
     <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3}}>
@@ -104,14 +113,12 @@ export default function CompletedOpportunities() {
         }}
       >
         {/* PAGE HEADER */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", mb: 3 }}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
           <Typography variant="h5" sx={{ fontWeight: 700 }}>
             Completed Opportunities
           </Typography>
 
-          <IconButton sx={{ bgcolor: "#F3F4F6", width: 44, height: 44 }}>
-            <SearchRoundedIcon />
-          </IconButton>
+          <SearchField value={search} onChange={setSearch} placeholder="Search history" />
         </Box>
 
         {/* LIVE HOURS TRACKER */}
@@ -214,8 +221,10 @@ export default function CompletedOpportunities() {
             <Typography sx={{ color: "#6B7280", textAlign: "center", mt: 5 }}>
               You haven’t completed any service opportunities yet.
             </Typography>
+          ) : visibleCompleted.length === 0 ? (
+            noMatches
           ) : (
-            completed.map((opp) => {
+            visibleCompleted.map((opp) => {
               const id = opp.Opportunity_ID;
               const date = formatDate(opp.Date);
               const timeRange = formatTimeRange(opp.Start_Time, opp.End_Time);
@@ -291,8 +300,10 @@ export default function CompletedOpportunities() {
             <Typography sx={{ color: "#6B7280", textAlign: "center", mt: 5 }}>
               No missed opportunities. Keep it up!
             </Typography>
+          ) : visibleMissed.length === 0 ? (
+            noMatches
           ) : (
-            missed.map((opp) => {
+            visibleMissed.map((opp) => {
               const id = opp.Opportunity_ID;
               // While faculty can still correct attendance, tell the student how to
               // get a mistaken "absent" fixed and by when

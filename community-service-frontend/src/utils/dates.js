@@ -127,3 +127,18 @@ export function formatDate(ymd) {
     year: "numeric",
   });
 }
+
+// A moment in time (e.g. an announcement's timestamp) in campus time:
+// "2026-11-28T15:05:00Z" -> "Nov 28, 2026, 9:05 AM". Returns "" for empty/invalid input.
+export function formatTimestamp(timestamp) {
+  const d = new Date(timestamp);
+  if (!timestamp || Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("en-US", {
+    timeZone: CAMPUS_TIME_ZONE,
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}

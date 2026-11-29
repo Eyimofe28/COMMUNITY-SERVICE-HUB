@@ -5,7 +5,6 @@ import {
   Box,
   Paper,
   Typography,
-  IconButton,
   Button,
   Avatar,
   Stack,
@@ -14,7 +13,8 @@ import {
 } from "@mui/material";
 
 import SchoolRoundedIcon from "@mui/icons-material/SchoolRounded";
-import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import SearchField from "../../components/SearchField";
+import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 
 import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
 import CleaningServicesRoundedIcon from "@mui/icons-material/CleaningServicesRounded";
@@ -60,8 +60,9 @@ export default function StudentDashboard() {
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState(null);
   const [registeringId, setRegisteringId] = useState(null);
-  const [registered, setRegistered] = useState([]);
   const [error, setError] = useState("");
+  // Text in the header search box (L1); filters the list below as you type
+  const [search, setSearch] = useState("");
 
   const token = localStorage.getItem("token");
   const firstName = localStorage.getItem("firstName") || "Student";
@@ -88,7 +89,6 @@ export default function StudentDashboard() {
       );
 
       const registeredList = regRes.data.opportunities || [];
-      setRegistered(registeredList);
 
       // 3. Filter out registered opportunities
       const registeredIds = new Set(
@@ -152,7 +152,10 @@ export default function StudentDashboard() {
   }
 };
 
-
+  // Opportunities matching the search box (all of them when it is empty)
+  const visibleOpportunities = opportunities.filter((opp) =>
+    matchesSearch(opp, search, OPPORTUNITY_SEARCH_FIELDS)
+  );
 
   return (
     
@@ -219,7 +222,7 @@ export default function StudentDashboard() {
           sx={{
             display: "flex",
             justifyContent: "space-between",
-            // mb: 3,
+            mb: 3,
             alignItems: "center",
           }}
         >
@@ -227,16 +230,7 @@ export default function StudentDashboard() {
             Dashboard
           </Typography>
 
-          <IconButton
-            sx={{
-              borderRadius: "16px",
-              bgcolor: "#F3F4F6",
-              width: 44,
-              height: 44,
-            }}
-          >
-            <SearchRoundedIcon />
-          </IconButton>
+          <SearchField value={search} onChange={setSearch} placeholder="Search opportunities" />
         </Box>
 
         {/* Greeting card */}
@@ -311,8 +305,12 @@ export default function StudentDashboard() {
             🎉 You have registered for all available opportunities.  
             Please check back soon for new ones!
           </Typography>
+        ) : visibleOpportunities.length === 0 ? (
+          <Typography sx={{ mt: 2, color: "#6B7280" }}>
+            No opportunities match "{search}".
+          </Typography>
         ) : (
-          opportunities.map((opp) => {
+          visibleOpportunities.map((opp) => {
             const id = opp.Opportunity_ID;
             const isExpanded = expandedId === id;
             // Capacity: null = no limit; otherwise how many spots are still open

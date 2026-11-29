@@ -10,9 +10,10 @@ import {
   Tabs,
   Tab,
   Alert,
+  Avatar,
 } from "@mui/material";
 
-import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import FactCheckRoundedIcon from "@mui/icons-material/FactCheckRounded";
 import VolunteerActivismRoundedIcon from "@mui/icons-material/VolunteerActivismRounded";
 import CleaningServicesRoundedIcon from "@mui/icons-material/CleaningServicesRounded";
 import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
@@ -26,6 +27,9 @@ import TextField from "@mui/material/TextField";
 import FacultySidebar from "../faculty/FacultySidebar";
 import { formatDate, formatTimeRange, hasStarted } from "../../utils/dates";
 import { getErrorMessage } from "../../api/axios";
+import SearchField from "../../components/SearchField";
+import { ApproverRoleCard } from "../../components/ApproverRole";
+import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 
 export default function ApproverDashboard() {
   const firstName = localStorage.getItem("firstName") || "Approver";
@@ -38,6 +42,8 @@ export default function ApproverDashboard() {
   const [pending, setPending] = useState([]);
   const [approved, setApproved] = useState([]);
   const [tab, setTab] = useState(0);
+  // Text in the header search box (L1); filters the list in every tab
+  const [search, setSearch] = useState("");
   // Result of the last approve/reject, shown above the tabs
   const [status, setStatus] = useState(null);
 
@@ -132,19 +138,29 @@ export default function ApproverDashboard() {
     return <VolunteerActivismRoundedIcon sx={{ color: "#0B3D2E" }} />;
   };
 
+  // Each tab's list narrowed by the search box (all of it when the box is empty)
+  const matches = (o) => matchesSearch(o, search, OPPORTUNITY_SEARCH_FIELDS);
+  const visiblePending = pending.filter(matches);
+  const visibleApproved = approved.filter(matches);
+  const visibleRejected = rejected.filter(matches);
+  const noMatches = (
+    <Typography sx={{ color: "#6B7280", mt: 2 }}>Nothing in this tab matches "{search}".</Typography>
+  );
+
   return (
     <Box sx={{ display: "flex", bgcolor: "#F5F5F7", height: "100vh", overflow: "hidden", paddingLeft: 3 }}>
-      {/* SIDEBAR: Approvals, My Opportunities, Messages, Attendance, Log out */}
+      {/* SIDEBAR: Approvals, My Opportunities, Announcements, Attendance, Log out */}
       <FacultySidebar active="approvals" />
 
       {/* MAIN CONTENT AREA */}
       <Box sx={{ flexGrow: 1, p: 5, display: "flex", flexDirection: "column", height: "100vh" }}>
 
         {/* HEADER */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", flexShrink: 0 }}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>
           <Typography variant="h4" sx={{ fontWeight: 700 }}>
             Approvals
           </Typography>
+          <SearchField value={search} onChange={setSearch} placeholder="Search opportunities" />
         </Box>
 
         {/* HELLO BANNER */}
@@ -170,12 +186,14 @@ export default function ApproverDashboard() {
             </Typography>
           </Box>
 
-          <img
-            src="https://cdn-icons-png.flaticon.com/512/4140/4140048.png"
-            alt="Approver"
-            width={110}
-          />
+          {/* Approval badge: a built-in icon in the site greens (no outside image) */}
+          <Avatar sx={{ width: 96, height: 96, bgcolor: "#D1FAE5" }} aria-label="Approvals">
+            <FactCheckRoundedIcon sx={{ fontSize: 52, color: "#0B3D2E" }} />
+          </Avatar>
         </Paper>
+
+        {/* What approvers can and can't do (collapsible) */}
+        <ApproverRoleCard />
 
         {/* Result of the last approve / reject */}
         {status && (
@@ -211,8 +229,10 @@ export default function ApproverDashboard() {
                 <Typography sx={{ color: "#6B7280", mt: 2 }}>
                   No pending opportunities.
                 </Typography>
+              ) : visiblePending.length === 0 ? (
+                noMatches
               ) : (
-                pending.map((o) => (
+                visiblePending.map((o) => (
                   <Paper
                     key={o.Opportunity_ID}
                     sx={{
@@ -308,8 +328,10 @@ export default function ApproverDashboard() {
                 <Typography sx={{ color: "#6B7280", mt: 2 }}>
                   No approved opportunities yet.
                 </Typography>
+              ) : visibleApproved.length === 0 ? (
+                noMatches
               ) : (
-                approved.map((o) => (
+                visibleApproved.map((o) => (
                   <Paper
                     key={o.Opportunity_ID}
                     sx={{
@@ -371,8 +393,10 @@ export default function ApproverDashboard() {
                 <Typography sx={{ color: "#6B7280", mt: 2 }}>
                   No rejected opportunities yet.
                 </Typography>
+              ) : visibleRejected.length === 0 ? (
+                noMatches
               ) : (
-                rejected.map((o) => (
+                visibleRejected.map((o) => (
                   <Paper
                     key={o.Opportunity_ID}
                     sx={{

@@ -236,7 +236,25 @@ describe("Registration and login", () => {
         assert.equal(wrong.status, 400);
         const ok = await api("POST", "/auth/change-password", { token: u.student3.token, body: { currentPassword: PASSWORD, newPassword: "Newer!Pass26" } });
         assert.equal(ok.status, 200);
-        await login("student3", "Newer!Pass26");
+        assert.ok(ok.body.token, "a fresh token keeps this browser logged in");
+
+        // Every older session is signed out; the fresh token works
+        const old = await api("GET", "/auth/me", { token: u.student3.token });
+        assert.equal(old.status, 401);
+        assert.match(old.body.message, /password was changed/i);
+        assert.equal((await api("GET", "/auth/me", { token: ok.body.token })).status, 200);
+
+        // Later tests use the new login
+        u.student3 = await login("student3", "Newer!Pass26");
+        assert.equal((await api("GET", "/auth/me", { token: u.student3.token })).status, 200);
+    });
+
+    test("account details include member-since date and the office contact", async () => {
+        const res = await api("GET", "/auth/me", { token: u.faculty1.token });
+        assert.equal(res.status, 200);
+        assert.ok(!Number.isNaN(new Date(res.body.memberSince).getTime()), "memberSince is a date");
+        assert.equal(typeof res.body.officeContact, "string");
+        assert.ok(res.body.officeContact.length > 0);
     });
 
     test("login is rate-limited after 10 attempts", async () => {
@@ -574,6 +592,20 @@ describe("Announcements", () => {
 
     test("an unregistered student cannot read them", async () => {
         assert.equal((await api("GET", `/communication/${eventId}`, { token: u.student2.token })).status, 403);
+    });
+
+    test("an approver cannot read another faculty member's announcements, even ones they approved", async () => {
+        assert.equal((await api("GET", `/communication/${eventId}`, { token: u.approver1.token })).status, 403);
+    });
+
+    test("an approver posts and reads announcements for their own opportunity", async () => {
+        const own = await insertApprovedOpportunity(u.approver1.userId, null, addDays(todayOnCampus(), 6), { title: "Approver's Own Event" });
+        const post = await api("POST", `/communication/${own}`, { token: u.approver1.token, body: { message: "Bring gloves." } });
+        assert.equal(post.status, 201);
+        const read = await api("GET", `/communication/${own}`, { token: u.approver1.token });
+        assert.equal(read.status, 200);
+        assert.equal(read.body.messages[0].message, "Bring gloves.");
+        assert.ok(read.body.messages[0].id, "each announcement has an id");
     });
 });
 

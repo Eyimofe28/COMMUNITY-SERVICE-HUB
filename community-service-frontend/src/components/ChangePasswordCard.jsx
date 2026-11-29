@@ -7,6 +7,8 @@
 //
 // SECURITY: each field has a show/hide eye (PasswordField, U2); passwords only
 // live in this component's state and are cleared after a successful change.
+// A change signs out every other browser; this one switches to the fresh token
+// the backend returns.
 // API: POST /auth/change-password (any logged-in user)
 // =============================================================================
 
@@ -17,6 +19,7 @@ import api, { getErrorMessage } from "../api/axios";
 import PasswordField from "./PasswordField";
 import PasswordRequirements from "./PasswordRequirements";
 import { isPasswordValid } from "../utils/passwordRules";
+import { replaceToken } from "../utils/auth";
 
 const EMPTY = { currentPassword: "", newPassword: "", confirmPassword: "" };
 
@@ -44,6 +47,9 @@ export default function ChangePasswordCard({ title = "Change Password" }) {
         currentPassword: form.currentPassword,
         newPassword: form.newPassword,
       });
+      // Older tokens are now rejected (other devices are signed out);
+      // keep this browser logged in with the fresh one
+      replaceToken(res.data.token);
       setStatus({ type: "success", text: res.data.message });
       setForm(EMPTY);
     } catch (err) {

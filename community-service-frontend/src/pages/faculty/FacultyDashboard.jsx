@@ -18,7 +18,6 @@ import {
   Box,
   Paper,
   Typography,
-  IconButton,
   Avatar,
   Stack,
   Divider,
@@ -36,7 +35,6 @@ import {
   TextField,
 } from "@mui/material";
 
-import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import SchoolRoundedIcon from "@mui/icons-material/SchoolRounded";
 import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
 import CleaningServicesRoundedIcon from "@mui/icons-material/CleaningServicesRounded";
@@ -48,6 +46,9 @@ import FacultySidebar from "./FacultySidebar";
 import { getSession } from "../../utils/auth";
 import greetingsImg from "./greetings.png";
 import { formatDate, formatTimeRange, formatHours, hasStarted } from "../../utils/dates";
+import SearchField from "../../components/SearchField";
+import { ApproverRoleNote, ApproverNothingYet, isApproverSession } from "../../components/ApproverRole";
+import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 
 // ---------- ICON PICKER ----------
 // Picks an icon from keywords in the title (e.g. "clean" -> cleaning icon);
@@ -75,8 +76,7 @@ export default function FacultyDashboard() {
   const token = localStorage.getItem("token");
   const firstName = localStorage.getItem("firstName") || "Faculty";
 
-  // All submissions, plus the same list split by Approval_Status (one array per tab)
-  const [submissions, setSubmissions] = useState([]);
+  // Submissions split by Approval_Status (one array per tab)
   const [pending, setPending] = useState([]);
   const [approved, setApproved] = useState([]);
   const [rejected, setRejected] = useState([]);
@@ -100,6 +100,8 @@ export default function FacultyDashboard() {
   const [approvedPage, setApprovedPage] = useState(0);
   const [rejectedPage, setRejectedPage] = useState(0);
   const [cancelledPage, setCancelledPage] = useState(0);
+  // Text in the header search box (L1); filters the current tab's list
+  const [search, setSearch] = useState("");
 
   // Cards shown per page in each tab
   const ITEMS_PER_PAGE = 2;
@@ -119,8 +121,6 @@ export default function FacultyDashboard() {
       setApproved(rows.filter((o) => o.Approval_Status === "Approved"));
       setRejected(rows.filter((o) => o.Approval_Status === "Rejected"));
       setCancelled(rows.filter((o) => o.Approval_Status === "Cancelled"));
-
-      setSubmissions(rows);
     } catch (err) {
       console.error("My Submissions Load Error:", err);
     } finally {
@@ -190,12 +190,24 @@ export default function FacultyDashboard() {
     return cancelled;
   };
 
-  // Paginate data: the slice of the current tab's list for the current page
-  const currentData = getCurrentData();
-  const currentPage = getCurrentPage();
+  // A new search starts every tab again from its first page
+  const handleSearchChange = (value) => {
+    setSearch(value);
+    setPendingPage(0);
+    setApprovedPage(0);
+    setRejectedPage(0);
+    setCancelledPage(0);
+  };
+
+  // Paginate data: the slice of the current tab's (searched) list for the current page
+  const tabData = getCurrentData();
+  const currentData = tabData.filter((opp) => matchesSearch(opp, search, OPPORTUNITY_SEARCH_FIELDS));
+  const totalPages = Math.ceil(currentData.length / ITEMS_PER_PAGE);
+  // L6: never past the last page (e.g. after withdrawing the only card on the
+  // last page, the previous page is shown instead of an empty one)
+  const currentPage = Math.min(getCurrentPage(), Math.max(totalPages - 1, 0));
   const startIdx = currentPage * ITEMS_PER_PAGE;
   const paginatedData = currentData.slice(startIdx, startIdx + ITEMS_PER_PAGE);
-  const totalPages = Math.ceil(currentData.length / ITEMS_PER_PAGE);
 
   // Next / Previous page buttons (stop at the first and last page)
   const handleNextPage = () => {
@@ -386,15 +398,13 @@ export default function FacultyDashboard() {
 
       <Box sx={{ flex: 1, borderRadius: "30px", bgcolor: "#ffffff", p: 4, overflow: "hidden", display: "flex", flexDirection: "column" }}>
         
-        {/* ----- Top Bar ----- */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        {/* ----- Top Bar (same spacing as the student pages) ----- */}
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
           <Typography variant="h5" sx={{ fontWeight: 700, color: "#111827" }}>
             {/* Approvers use this page to manage the opportunities they created */}
             {getSession().role === "approver" ? "My Opportunities" : "Dashboard"}
           </Typography>
-          <IconButton sx={{ bgcolor: "#F3F4F6", width: 44, height: 44 }}>
-            <SearchRoundedIcon />
-          </IconButton>
+          <SearchField value={search} onChange={handleSearchChange} placeholder="Search opportunities" />
         </Box>
 
         {/* ----- Greeting Banner ----- */}
@@ -423,6 +433,9 @@ export default function FacultyDashboard() {
           <Avatar src={greetingsImg} sx={{ width: 96, height: 96 }} />
         </Paper>
 
+        {/* Approvers only: why this page lists only their earlier opportunities */}
+        <ApproverRoleNote page="dashboard" sx={{ mb: 2 }} />
+
         {/* Result of the last withdraw / cancel */}
         {status && (
           <Alert severity={status.type} sx={{ mb: 2 }} onClose={() => setStatus(null)}>
@@ -449,6 +462,14 @@ export default function FacultyDashboard() {
         <Box sx={{ flex: 1, overflow: "auto", pr: 2 }}>
           {loading ? (
             <CircularProgress />
+          ) : isApproverSession() && pending.length + approved.length + rejected.length + cancelled.length === 0 ? (
+            <ApproverNothingYet />
+          ) : tabData.length > 0 && currentData.length === 0 ? (
+            <Box sx={{ textAlign: "center", py: 6 }}>
+              <Typography sx={{ color: "#9CA3AF", fontSize: 16 }}>
+                Nothing in this tab matches "{search}".
+              </Typography>
+            </Box>
           ) : currentData.length === 0 ? (
             <Box sx={{ textAlign: "center", py: 6 }}>
               <Typography sx={{ color: "#9CA3AF", fontSize: 16 }}>
@@ -465,7 +486,9 @@ export default function FacultyDashboard() {
           )}
         </Box>
 
-        {/* ---- PAGINATION CONTROLS (FIXED AT BOTTOM) ---- */}
+        {/* ---- PAGINATION CONTROLS (FIXED AT BOTTOM) ----
+            L6: only shown when there is more than one page */}
+        {totalPages > 1 && (
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mt: 4, pt: 2, borderTop: "1px solid #E5E7EB" }}>
           <Button
             disabled={currentPage === 0}
@@ -487,6 +510,7 @@ export default function FacultyDashboard() {
             Next →
           </Button>
         </Box>
+        )}
       </Box>
 
       {/* WITHDRAW / CANCEL CONFIRMATION */}

@@ -211,11 +211,7 @@ exports.login = async (req, res) => {
     // ---- 5. Issue a signed token (JWT) ----
     // Contains only the user ID and role - never the password or hash. Signed with
     // JWT_SECRET, so it cannot be forged or edited, and it expires automatically.
-    const token = jwt.sign(
-      { userId: user.User_ID, role },
-      process.env.JWT_SECRET,
-      { expiresIn: TOKEN_LIFETIME }
-    );
+    const token = signToken(user.User_ID, role);
 
     return res.status(200).json({
       message: "Login successful.",
@@ -232,6 +228,12 @@ exports.login = async (req, res) => {
     return res.status(500).json({ message: "Server error during login. Please try again." });
   }
 };
+
+// Signed login token (JWT) with only the user ID and role - never the password.
+// Used at login and after a password change (which invalidates older tokens).
+function signToken(userId, role) {
+  return jwt.sign({ userId, role }, process.env.JWT_SECRET, { expiresIn: TOKEN_LIFETIME });
+}
 
 // -----------------------------------------------------------------------------
 // GET /api/auth/me  -  who is logged in, with their CURRENT role and account
@@ -256,6 +258,9 @@ exports.me = async (req, res) => {
       lastName: req.user.info.Last_Name,
       email: req.user.info.Email,
       department,
+      // Settings page: "Member since" and who to contact to change details
+      memberSince: req.user.info.Created_At,
+      officeContact: await getOfficeContact(),
     });
   } catch (error) {
     console.error("Me Error:", error);
@@ -295,13 +300,21 @@ exports.changePassword = async (req, res) => {
       return res.status(400).json({ message: "Current password is incorrect." });
     }
 
-    // ---- 3. Database: store the new hash ----
-    await db.query('UPDATE users SET "Password_Hash" = $1 WHERE "User_ID" = $2', [
-      await hashPassword(newPassword),
-      req.user.userId,
-    ]);
+    // ---- 3. Database: store the new hash and the change time ----
+    // The change time (rounded down to the second, from this server's clock -
+    // the same clock that sets a token's issue time) makes authMiddleware reject
+    // every token issued before it, signing out all other browsers.
+    const changedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
+    await db.query(
+      'UPDATE users SET "Password_Hash" = $1, "Password_Changed_At" = $2 WHERE "User_ID" = $3',
+      [await hashPassword(newPassword), changedAt, req.user.userId]
+    );
 
-    return res.status(200).json({ message: "Password changed successfully." });
+    // ---- 4. A fresh token keeps THIS browser logged in ----
+    return res.status(200).json({
+      message: "Password changed. You have been signed out on all other devices.",
+      token: signToken(req.user.userId, req.user.role),
+    });
 
   } catch (error) {
     console.error("Change Password Error:", error);

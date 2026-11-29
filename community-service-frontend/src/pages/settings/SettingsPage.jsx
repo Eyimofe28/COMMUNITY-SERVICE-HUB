@@ -1,24 +1,58 @@
 // =============================================================================
-// Settings page (F3) - /settings for students, faculty and approvers
+// Settings & Help - /settings for students, faculty and approvers
 // -----------------------------------------------------------------------------
-// Shows the account's details and lets the user change their password. New
-// personal settings can be added here as further cards. (Admins change their
-// password on the Admin Dashboard, under "Admins & Settings".)
+// An interactive, one-card-at-a-time layout on a light green background. The
+// current card floats with the login page's green glow:
+//   1. Account   - who you are (read-only; the office contact changes details)
+//   2. Password  - change password (signs out every other device)
+//   3. Help      - role-aware FAQ (components/HelpFaq.jsx)
+// Move between cards with the side arrows, the step buttons underneath, or the
+// keyboard's left / right arrow keys. /settings#help opens the Help card
+// (e.g. from the approver role card). Admins change their password on the
+// Admin Dashboard, under "Admins & Settings".
 //
-// API: GET /auth/me (account details), POST /auth/change-password
+// ACCESSIBILITY: the floating animation is switched off for people who ask
+// their system for reduced motion.
+//
+// API: GET /auth/me (account details, member since, office contact),
+//      POST /auth/change-password
 // =============================================================================
 
-import { useEffect, useState } from "react";
-import { Box, Paper, Typography, Stack, CircularProgress, Alert } from "@mui/material";
+import { useCallback, useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Box, Paper, Typography, Stack, CircularProgress, Alert, Avatar, Chip, IconButton, Button } from "@mui/material";
+import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
+import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
+import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
+import LockRoundedIcon from "@mui/icons-material/LockRounded";
+import HelpRoundedIcon from "@mui/icons-material/HelpRounded";
 
 import api, { getErrorMessage } from "../../api/axios";
 import { getSession } from "../../utils/auth";
+import { campusDateOf, formatDate } from "../../utils/dates";
 import StudentSidebar from "../student/StudentSidebar";
 import FacultySidebar from "../faculty/FacultySidebar";
 import ChangePasswordCard from "../../components/ChangePasswordCard";
+import HelpFaq from "../../components/HelpFaq";
 
 // How each role is described on the page
 const ROLE_LABELS = { student: "Student", faculty: "Faculty", approver: "Faculty (Approver)" };
+
+// The three cards, in order. `hash` is the URL fragment that opens each one.
+const STEPS = [
+  { key: "account", hash: "#account", label: "Account", icon: <PersonRoundedIcon fontSize="small" />, width: 520 },
+  { key: "password", hash: "#password", label: "Password", icon: <LockRoundedIcon fontSize="small" />, width: 520 },
+  { key: "help", hash: "#help", label: "Help & FAQ", icon: <HelpRoundedIcon fontSize="small" />, width: 760 },
+];
+
+const stepFromHash = (hash) => Math.max(0, STEPS.findIndex((s) => s.hash === hash));
+
+// Site colours; the card uses the login page's green glow
+const GREEN = "#0B3D2E";
+const LIGHT_BG = "#F0F9F5";
+const BORDER = "#D1FAE5";
+const HOVER = "#E5F6ED";
+const GLOW = "0 0 25px 5px rgba(0, 255, 140, 1)";
 
 // One label / value line in the Account card
 function Detail({ label, value }) {
@@ -27,15 +61,49 @@ function Detail({ label, value }) {
       <Typography variant="body2" sx={{ color: "#6B7280" }}>
         {label}
       </Typography>
-      <Typography sx={{ fontWeight: 600 }}>{value || "—"}</Typography>
+      <Typography sx={{ fontWeight: 600, wordBreak: "break-word" }}>{value || "-"}</Typography>
     </Box>
   );
 }
 
+const initialsOf = (account) =>
+  `${account.firstName?.[0] || ""}${account.lastName?.[0] || ""}`.toUpperCase() || "?";
+
+// Round arrow button beside the card
+function ArrowButton({ direction, disabled, onClick, label }) {
+  return (
+    <IconButton
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      sx={{
+        width: 52,
+        height: 52,
+        flexShrink: 0,
+        bgcolor: "#fff",
+        color: GREEN,
+        border: `1px solid ${BORDER}`,
+        boxShadow: "0 4px 12px rgba(11,61,46,0.12)",
+        "&:hover": { bgcolor: HOVER },
+        "&.Mui-disabled": { bgcolor: "transparent", color: "#C9D6D0", borderColor: "transparent", boxShadow: "none" },
+      }}
+    >
+      {direction === "left" ? <ChevronLeftRoundedIcon fontSize="large" /> : <ChevronRightRoundedIcon fontSize="large" />}
+    </IconButton>
+  );
+}
+
 export default function SettingsPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
   // Account details from GET /auth/me
   const [account, setAccount] = useState(null);
   const [error, setError] = useState("");
+
+  // Which card is showing, and which way the last move went (for the slide-in)
+  const [step, setStep] = useState(() => stepFromHash(location.hash));
+  const [direction, setDirection] = useState(1);
 
   useEffect(() => {
     api
@@ -44,46 +112,200 @@ export default function SettingsPage() {
       .catch((err) => setError(getErrorMessage(err, "Failed to load your account.")));
   }, []);
 
+  // A link to /settings#help (or #password) opens that card
+  useEffect(() => {
+    if (location.hash) setStep(stepFromHash(location.hash));
+  }, [location.hash]);
+
+  const goTo = useCallback(
+    (next) => {
+      if (next < 0 || next >= STEPS.length || next === step) return;
+      setDirection(next > step ? 1 : -1);
+      setStep(next);
+      // Keep the URL in step, so refreshing or sharing the link opens the same card
+      navigate({ hash: STEPS[next].hash }, { replace: true });
+    },
+    [step, navigate]
+  );
+
+  // Left / right arrow keys move between cards - but not while typing in a field
+  useEffect(() => {
+    const onKey = (e) => {
+      const tag = e.target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || e.target.isContentEditable) return;
+      if (e.key === "ArrowLeft") goTo(step - 1);
+      if (e.key === "ArrowRight") goTo(step + 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [step, goTo]);
+
+  const role = account?.role || getSession().role;
+  const officeContact = account?.officeContact || "the Community Service office";
+  const current = STEPS[step];
+
   // Students get the student sidebar; faculty and approvers the faculty one
-  const sidebar =
-    getSession().role === "student" ? <StudentSidebar active="settings" /> : <FacultySidebar active="settings" />;
+  const sidebar = role === "student" ? <StudentSidebar active="settings" /> : <FacultySidebar active="settings" />;
+
+  // ---- Card contents ----
+  const accountCard = !account ? (
+    error ? <Alert severity="error">{error}</Alert> : <CircularProgress size={24} />
+  ) : (
+    <>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 3 }}>
+        <Avatar sx={{ width: 72, height: 72, bgcolor: GREEN, fontSize: 26, fontWeight: 700 }}>
+          {initialsOf(account)}
+        </Avatar>
+        <Box>
+          <Typography variant="h5" sx={{ fontWeight: 800, lineHeight: 1.2 }}>
+            {account.firstName} {account.lastName}
+          </Typography>
+          <Chip
+            label={ROLE_LABELS[account.role] || account.role}
+            size="small"
+            sx={{ mt: 0.75, bgcolor: "#D1FAE5", color: "#065F46", fontWeight: 600 }}
+          />
+        </Box>
+      </Box>
+      <Stack spacing={2}>
+        <Detail label="Email" value={account.email} />
+        {account.department && <Detail label="Department" value={account.department} />}
+        {account.memberSince && <Detail label="Member since" value={formatDate(campusDateOf(account.memberSince))} />}
+        <Typography variant="body2" sx={{ color: "#6B7280" }}>
+          To change your name, email or department, contact {officeContact}.
+        </Typography>
+      </Stack>
+    </>
+  );
+
+  const passwordCard = (
+    <>
+      <ChangePasswordCard title="Change Password" />
+      <Typography variant="body2" sx={{ color: "#6B7280", px: 3, pb: 1 }}>
+        Changing your password signs you out on every other device.
+      </Typography>
+    </>
+  );
+
+  const helpCard = (
+    <>
+      <Typography variant="h6" sx={{ fontWeight: 700 }}>
+        Help &amp; FAQ
+      </Typography>
+      <Typography variant="body2" sx={{ color: "#6B7280", mb: 2 }}>
+        Answers for your role. Still stuck? Contact {officeContact}.
+      </Typography>
+      <Box sx={{ maxHeight: "48vh", overflowY: "auto", pr: 1 }}>
+        <HelpFaq role={role} officeContact={officeContact} />
+      </Box>
+    </>
+  );
+
+  const content = { account: accountCard, password: passwordCard, help: helpCard }[current.key];
 
   return (
     <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3 }}>
       {sidebar}
 
-      <Box sx={{ flex: 1, bgcolor: "#fff", borderRadius: "30px", p: 3.5, overflow: "auto" }}>
-        <Typography variant="h5" sx={{ fontWeight: 700, mb: 3 }}>
-          Settings
+      {/* MAIN AREA - dark green like the login page */}
+      <Box
+        sx={{
+          flex: 1,
+          bgcolor: LIGHT_BG,
+          borderRadius: "30px",
+          p: 3.5,
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+        }}
+      >
+        <Typography variant="h5" sx={{ fontWeight: 700, color: GREEN, mb: 0.5 }}>
+          Settings &amp; Help
+        </Typography>
+        <Typography variant="body2" sx={{ color: "#6B7280", mb: 2 }}>
+          Use the arrows (or your keyboard's arrow keys) to move between cards.
         </Typography>
 
-        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+        {/* STAGE: arrow - floating card - arrow */}
+        <Box sx={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 3, minHeight: 0, py: 3 }}>
+          <ArrowButton
+            direction="left"
+            disabled={step === 0}
+            onClick={() => goTo(step - 1)}
+            label={step > 0 ? `Previous: ${STEPS[step - 1].label}` : "Previous"}
+          />
 
-        <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap", alignItems: "flex-start" }}>
-          {/* ACCOUNT DETAILS (read-only) */}
-          <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", bgcolor: "#F0F9F5", flex: "1 1 320px" }}>
-            <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
-              Account
-            </Typography>
-            {!account ? (
-              !error && <CircularProgress size={24} />
-            ) : (
-              <Stack spacing={2}>
-                <Detail label="Name" value={`${account.firstName} ${account.lastName}`} />
-                <Detail label="Email" value={account.email} />
-                <Detail label="Role" value={ROLE_LABELS[account.role] || account.role} />
-                {account.department && <Detail label="Department" value={account.department} />}
-                <Typography variant="body2" sx={{ color: "#6B7280" }}>
-                  To change your name, email or department, contact an administrator.
-                </Typography>
-              </Stack>
-            )}
-          </Paper>
-
-          {/* CHANGE PASSWORD */}
-          <Box sx={{ flex: "1 1 380px" }}>
-            <ChangePasswordCard />
+          {/* Outer box floats (login animation); inner box slides in on each change */}
+          <Box
+            sx={{
+              width: "100%",
+              maxWidth: current.width,
+              transition: "max-width 0.3s ease",
+              animation: "settingsFloat 4s ease-in-out infinite",
+              "@keyframes settingsFloat": {
+                "0%": { transform: "translateY(0px)" },
+                "50%": { transform: "translateY(-12px)" },
+                "100%": { transform: "translateY(0px)" },
+              },
+              "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+            }}
+          >
+            <Paper
+              key={current.key}
+              elevation={0}
+              role="region"
+              aria-label={current.label}
+              sx={{
+                p: current.key === "password" ? 0 : 4,
+                borderRadius: "25px",
+                bgcolor: "#fff",
+                boxShadow: GLOW,
+                animation: `settingsSlide${direction > 0 ? "Next" : "Prev"} 0.35s ease`,
+                "@keyframes settingsSlideNext": {
+                  from: { opacity: 0, transform: "translateX(40px)" },
+                  to: { opacity: 1, transform: "translateX(0)" },
+                },
+                "@keyframes settingsSlidePrev": {
+                  from: { opacity: 0, transform: "translateX(-40px)" },
+                  to: { opacity: 1, transform: "translateX(0)" },
+                },
+                "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+              }}
+            >
+              {content}
+            </Paper>
           </Box>
+
+          <ArrowButton
+            direction="right"
+            disabled={step === STEPS.length - 1}
+            onClick={() => goTo(step + 1)}
+            label={step < STEPS.length - 1 ? `Next: ${STEPS[step + 1].label}` : "Next"}
+          />
+        </Box>
+
+        {/* STEP BUTTONS: jump straight to a card; also shows where you are */}
+        <Box sx={{ display: "flex", justifyContent: "center", gap: 1.5, flexWrap: "wrap" }}>
+          {STEPS.map((s, i) => (
+            <Button
+              key={s.key}
+              startIcon={s.icon}
+              onClick={() => goTo(i)}
+              aria-current={i === step ? "step" : undefined}
+              sx={{
+                textTransform: "none",
+                fontWeight: 600,
+                borderRadius: "999px",
+                px: 2.5,
+                color: i === step ? "#fff" : GREEN,
+                bgcolor: i === step ? GREEN : "#fff",
+                border: `1px solid ${i === step ? GREEN : BORDER}`,
+                "&:hover": { bgcolor: i === step ? "#0d4d38" : HOVER },
+              }}
+            >
+              {s.label}
+            </Button>
+          ))}
         </Box>
       </Box>
     </Box>

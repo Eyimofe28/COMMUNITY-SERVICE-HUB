@@ -5,8 +5,8 @@
 // which gets a highlighted background)
 //
 // The items depend on the role saved at login (refreshed on page load):
-//   faculty  -> Dashboard, Create Opportunity, Messages, Attendance
-//   approver -> Approvals, My Opportunities, Messages, Attendance
+//   faculty  -> Dashboard, Create Opportunity, Announcements, Attendance
+//   approver -> Approvals, My Opportunities, Announcements, Attendance
 // Approvers keep managing the opportunities they created before being promoted,
 // but cannot create new ones (so there is no Create item for them).
 // Hovering an icon shows its label (SidebarButton, task U1).
@@ -16,7 +16,7 @@ import { Box, Stack } from "@mui/material";
 
 import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
 import DriveFileRenameOutlineRoundedIcon from "@mui/icons-material/DriveFileRenameOutlineRounded";
-import MailOutlineRoundedIcon from "@mui/icons-material/MailOutlineRounded";
+import CampaignRoundedIcon from "@mui/icons-material/CampaignRounded";
 import ChecklistRoundedIcon from "@mui/icons-material/ChecklistRounded";
 import FactCheckRoundedIcon from "@mui/icons-material/FactCheckRounded";
 import ListAltRoundedIcon from "@mui/icons-material/ListAltRounded";
@@ -27,7 +27,7 @@ import SidebarButton from "../../components/SidebarButton";
 
 // Pages shared by faculty and approvers
 const SHARED_ITEMS = [
-  { icon: <MailOutlineRoundedIcon />, route: "/faculty/messages", key: "messages", label: "Messages" },
+  { icon: <CampaignRoundedIcon />, route: "/faculty/messages", key: "messages", label: "Announcements" },
   // Attendance page (mark attended / absent and hours)
   { icon: <ChecklistRoundedIcon />, route: "/faculty/attendance", key: "attendance", label: "Attendance" },
 ];
@@ -93,10 +93,10 @@ export default function FacultySidebar({ active }) {
         ))}
       </Stack>
 
-      {/* Settings (F3) */}
+      {/* Settings & Help (F3) */}
       <SidebarButton
         icon={<SettingsRoundedIcon />}
-        label="Settings"
+        label="Settings & Help"
         active={active === "settings"}
         onClick={() => (window.location.href = `${process.env.PUBLIC_URL}/settings`)}
         sx={{ height: 50 }}

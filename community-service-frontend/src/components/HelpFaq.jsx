@@ -1,0 +1,227 @@
+// =============================================================================
+// Help & FAQ - the help section of the Settings page
+// -----------------------------------------------------------------------------
+// Shows only the questions for the logged-in user's role:
+//   student  -> registering, unregistering, hours, missed events, announcements
+//   faculty  -> creating, editing / withdrawing / cancelling, announcements, attendance
+//   approver -> the approver role (same text as the Approvals page card), then
+//               the faculty questions about managing their own opportunities
+// plus account questions for everyone.
+//
+// Keep the answers in step with the backend rules (utils/dates.js,
+// opportunityController.js) and the User Manual. officeContact comes from
+// GET /auth/me (set by an admin).
+// =============================================================================
+
+import { Accordion, AccordionSummary, AccordionDetails, Typography, Box } from "@mui/material";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
+
+import { APPROVER_CAN, APPROVER_CANNOT } from "./ApproverRole";
+import { ATTENDANCE_EDIT_DAYS, MAX_DAYS_AHEAD } from "../utils/dates";
+
+// Simple bullet list inside an answer
+const List = ({ items }) => (
+  <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+    {items.map((text) => (
+      <li key={text}>
+        <Typography variant="body2" sx={{ color: "#374151", mb: 0.5 }}>
+          {text}
+        </Typography>
+      </li>
+    ))}
+  </Box>
+);
+
+const P = ({ children }) => (
+  <Typography variant="body2" sx={{ color: "#374151", mb: 1 }}>
+    {children}
+  </Typography>
+);
+
+const STUDENT = [
+  {
+    q: "How do I sign up for an opportunity?",
+    a: (
+      <P>
+        Open your Dashboard. It lists every approved opportunity that hasn't started yet. Click one to see
+        the details, then choose Register. If the opportunity has a limit, you'll see how many spots are left;
+        full ones can't be joined.
+      </P>
+    ),
+  },
+  {
+    q: "Can I unregister?",
+    a: (
+      <P>
+        Yes, from Registered Opportunities, any time before the opportunity starts. If the faculty member
+        cancels it, it shows as cancelled with their reason, and you can remove it whenever you like.
+      </P>
+    ),
+  },
+  {
+    q: "How do my service hours get counted?",
+    a: (
+      <P>
+        After the opportunity, the faculty member in charge records attendance and the hours you served (up
+        to the length of the opportunity). Those hours appear on your Service Progress page and count toward
+        your 60-hour goal.
+      </P>
+    ),
+  },
+  {
+    q: "Why is an opportunity still under Registered after it happened?",
+    a: (
+      <P>
+        The faculty member hasn't recorded attendance yet. Once they do, it moves to Service Progress, under
+        Completed or Missed.
+      </P>
+    ),
+  },
+  {
+    q: "I was marked as missed by mistake. What can I do?",
+    a: (
+      <P>
+        Contact the faculty member in charge of the opportunity. They can correct attendance for up to{" "}
+        {ATTENDANCE_EDIT_DAYS} days after the opportunity; the Missed tab shows the deadline.
+      </P>
+    ),
+  },
+  {
+    q: "Where do I get updates about an opportunity?",
+    a: (
+      <P>
+        On the Announcements page. Faculty post updates there for everyone registered. Announcements are
+        one-way, so to ask a question, contact the faculty member directly.
+      </P>
+    ),
+  },
+];
+
+// Managing opportunities you own (faculty, and approvers for their earlier ones)
+const MANAGE_OWN = [
+  {
+    q: "Can I change an opportunity after submitting it?",
+    a: (
+      <List
+        items={[
+          "Pending: edit it or withdraw it while it waits for review.",
+          "Rejected: read the approver's reason, then Edit & Resubmit (it goes back to Pending) or withdraw it.",
+          "Approved: it can no longer be edited, but you can cancel it before it starts. Give a reason; registered students see it.",
+        ]}
+      />
+    ),
+  },
+  {
+    q: "How do announcements work?",
+    a: (
+      <P>
+        Once an opportunity is approved, you can post announcements on the Announcements page. Everyone
+        registered for it can read them. Students can't reply.
+      </P>
+    ),
+  },
+  {
+    q: "When and how do I take attendance?",
+    a: (
+      <P>
+        Attendance opens when the opportunity starts and stays open for {ATTENDANCE_EDIT_DAYS} days after its
+        date. Mark each student present or absent and enter the hours served, in half-hour steps up to the
+        opportunity's length. You can correct it any time in that window; students' totals are recalculated,
+        never added twice.
+      </P>
+    ),
+  },
+];
+
+const FACULTY_ONLY = [
+  {
+    q: "How do I create an opportunity?",
+    a: (
+      <>
+        <P>Use Create Opportunity. The form checks these rules:</P>
+        <List
+          items={[
+            `The date can be from tomorrow up to ${MAX_DAYS_AHEAD} days ahead.`,
+            "Times run between 6:00 AM and 10:00 PM, in 30-minute steps.",
+            "An opportunity lasts from 30 minutes to 12 hours; the length in hours is calculated for you.",
+            "A capacity (maximum number of students) is optional.",
+          ]}
+        />
+        <P>New opportunities are Pending until an approver or administrator reviews them; students only see approved ones.</P>
+      </>
+    ),
+  },
+];
+
+const APPROVER = [
+  {
+    q: "What does an approver do?",
+    a: (
+      <>
+        <P>
+          You review the community service opportunities other faculty members submit, so that only complete,
+          appropriate opportunities reach students.
+        </P>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: "#047857" }}>
+          You can
+        </Typography>
+        <List items={APPROVER_CAN} />
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: "#B91C1C", mt: 1 }}>
+          You can't
+        </Typography>
+        <List items={APPROVER_CANNOT} />
+      </>
+    ),
+  },
+  {
+    q: "Why do I see My Opportunities, Announcements and Attendance?",
+    a: (
+      <P>
+        To finish running opportunities you created before you became an approver. Those pages show only your
+        own opportunities. If you have none, they stay empty, and your work is on the Approvals page.
+      </P>
+    ),
+  },
+];
+
+const account = (officeContact) => [
+  {
+    q: "How do I change my name, email or department?",
+    a: <P>These match official records, so they're changed for you. Contact {officeContact}.</P>,
+  },
+  {
+    q: "What happens when I change my password?",
+    a: (
+      <P>
+        You stay logged in here, and every other browser or device logged in to your account is signed out.
+        Use this if you think someone else knows your password.
+      </P>
+    ),
+  },
+];
+
+function questionsFor(role, officeContact) {
+  if (role === "student") return [...STUDENT, ...account(officeContact)];
+  if (role === "approver") return [...APPROVER, ...MANAGE_OWN, ...account(officeContact)];
+  return [...FACULTY_ONLY, ...MANAGE_OWN, ...account(officeContact)];
+}
+
+export default function HelpFaq({ role, officeContact = "the Community Service office" }) {
+  return (
+    <Box>
+      {questionsFor(role, officeContact).map(({ q, a }) => (
+        <Accordion
+          key={q}
+          disableGutters
+          elevation={0}
+          sx={{ border: "1px solid #E5E7EB", borderRadius: "14px !important", mb: 1, "&:before": { display: "none" } }}
+        >
+          <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+            <Typography sx={{ fontWeight: 600 }}>{q}</Typography>
+          </AccordionSummary>
+          <AccordionDetails sx={{ pt: 0 }}>{a}</AccordionDetails>
+        </Accordion>
+      ))}
+    </Box>
+  );
+}

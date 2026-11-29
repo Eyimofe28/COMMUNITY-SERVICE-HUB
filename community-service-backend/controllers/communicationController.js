@@ -75,16 +75,10 @@ exports.getMessages = async (req, res) => {
 
         const isRegisteredStudent = studentCheck.length > 0;
 
-        // 3. Is the user an approver?
-        const { rows: approverCheck } = await db.query(
-            'SELECT "Approver" FROM faculty WHERE "User_ID" = $1 AND "Approver" = TRUE',
-            [userId]
-        );
-
-        const isApprover = approverCheck.length > 0;
-
-        // ALLOW ACCESS ONLY IF ONE OF THESE IS TRUE:
-        if (!isOwner && !isRegisteredStudent && !isApprover) {
+        // ALLOW ACCESS ONLY IF ONE OF THESE IS TRUE. Approvers have no special
+        // access: like any faculty member they read only their own opportunities'
+        // announcements (covered by isOwner).
+        if (!isOwner && !isRegisteredStudent) {
             return res.status(403).json({
                 message: "You do not have permission to view messages for this opportunity."
             });
@@ -101,11 +95,13 @@ exports.getMessages = async (req, res) => {
              FROM communication c
              JOIN users u ON c."Faculty_ID" = u."User_ID"
              WHERE c."Opportunity_ID" = $1
-             ORDER BY c."Timestamp" ASC`,
+             ORDER BY c."Timestamp" ASC, c."Communication_ID" ASC`,
             [opportunityId]
         );
 
+        // id: unique per announcement, used by the frontend as the list key (L8)
         const normalized = messages.map(msg => ({
+            id: msg.Communication_ID,
             message: msg.Message_Content,
             senderRole: "Faculty",
             timestamp: msg.Timestamp,

@@ -1,190 +1,175 @@
-// src/pages/FacultyMessages.jsx
-import { useEffect, useState } from "react";
-import api from "../../api/axios";
-import {
-  Box,
-  Typography,
-  TextField,
-  Button,
-  Divider,
-  IconButton,
-} from "@mui/material";
+// =============================================================================
+// Faculty Announcements - /faculty/messages (faculty and approvers)
+// -----------------------------------------------------------------------------
+// Announcements are one-way (L3): the faculty member posts updates for one of
+// their opportunities and every registered student can read them on the
+// student Announcements page. Students cannot reply.
+//
+// Left: the faculty member's Approved and Pending opportunities (with search).
+// Right: the selected opportunity's announcements, oldest first, and the box
+// to post a new one (only enabled once the opportunity is approved).
+//
+// API: GET /opportunity/my-submissions, GET/POST /communication/:opportunityId
+// =============================================================================
 
-import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import { useEffect, useState } from "react";
+import api, { getErrorMessage } from "../../api/axios";
+import { Box, Typography, TextField, Button, Divider, Alert } from "@mui/material";
+
 import FacultySidebar from "./FacultySidebar";
+import SearchField from "../../components/SearchField";
+import { ApproverRoleNote, ApproverNothingYet, isApproverSession } from "../../components/ApproverRole";
+import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
+import { formatDate, formatTimestamp } from "../../utils/dates";
 
 export default function FacultyMessages() {
-  const [conversations, setConversations] = useState([]);
+  const [opportunities, setOpportunities] = useState([]);
   const [selectedOpp, setSelectedOpp] = useState(null);
-  const [messages, setMessages] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
   const [messageInput, setMessageInput] = useState("");
+  const [posting, setPosting] = useState(false);
+  const [error, setError] = useState("");
+  // Text in the search box above the opportunity list (L1)
+  const [search, setSearch] = useState("");
 
-  // Fetch all faculty submissions
-  const fetchConversations = async () => {
-    try {
-      const res = await api.get(
-        "/opportunity/my-submissions"
-      );
-
-      const rows =
-        res.data.submissions ||
-        res.data.opportunities ||
-        res.data ||
-        [];
-
-      // Filter to show only Approved and Pending
-      const filtered = rows.filter(
-        (opp) => opp.Approval_Status === "Approved" || opp.Approval_Status === "Pending"
-      );
-
-      setConversations(filtered);
-    } catch (error) {
-      console.error("Conversation Load Error:", error);
-    }
-  };
-
-  // Fetch messages for selected opportunity
-  const fetchMessages = async (opportunityId) => {
-    try {
-      const res = await api.get(
-        `/communication/${opportunityId}`
-      );
-
-      setMessages(res.data.messages || []);
-    } catch (error) {
-      console.error("Message Load Error:", error);
-    }
-  };
-
+  // The faculty member's opportunities that can have announcements
   useEffect(() => {
-    fetchConversations();
+    api
+      .get("/opportunity/my-submissions")
+      .then((res) => {
+        const rows = res.data.submissions || [];
+        setOpportunities(
+          rows.filter((opp) => opp.Approval_Status === "Approved" || opp.Approval_Status === "Pending")
+        );
+      })
+      .catch((err) => setError(getErrorMessage(err, "Failed to load your opportunities.")));
   }, []);
 
-  const handleSelectConversation = (opp) => {
+  const fetchAnnouncements = async (opportunityId) => {
+    try {
+      const res = await api.get(`/communication/${opportunityId}`);
+      setAnnouncements(res.data.messages || []);
+    } catch (err) {
+      setError(getErrorMessage(err, "Failed to load announcements."));
+    }
+  };
+
+  const handleSelect = (opp) => {
     setSelectedOpp(opp);
-    fetchMessages(opp.Opportunity_ID);
+    setAnnouncements([]);
+    setMessageInput("");
+    setError("");
+    fetchAnnouncements(opp.Opportunity_ID);
   };
 
-  // Send a message (only allowed if approved)
-  const sendMessage = async () => {
-    if (!messageInput.trim() || !selectedOpp) return;
-
+  // Post an announcement (the backend only accepts it for approved opportunities)
+  const postAnnouncement = async () => {
+    if (!messageInput.trim() || !selectedOpp || posting) return;
+    setPosting(true);
+    setError("");
     try {
-      await api.post(
-        `/communication/${selectedOpp.Opportunity_ID}`,
-        { message: messageInput }
-      );
-
+      await api.post(`/communication/${selectedOpp.Opportunity_ID}`, { message: messageInput });
       setMessageInput("");
-      fetchMessages(selectedOpp.Opportunity_ID);
-    } catch (error) {
-      console.error("Send Message Error:", error);
+      await fetchAnnouncements(selectedOpp.Opportunity_ID);
+    } catch (err) {
+      setError(getErrorMessage(err, "Failed to post the announcement."));
+    } finally {
+      setPosting(false);
     }
   };
 
-  const formatDate = (timestamp) => {
-    try {
-      const date = new Date(timestamp);
-      if (isNaN(date)) return "";
-      return date.toLocaleString();
-    } catch {
-      return "";
-    }
-  };
+  const canPost = selectedOpp?.Approval_Status === "Approved";
+  const visibleOpportunities = opportunities.filter((opp) =>
+    matchesSearch(opp, search, OPPORTUNITY_SEARCH_FIELDS)
+  );
 
   return (
-    <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3}}>
+    <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3 }}>
       <FacultySidebar active="messages" />
 
       {/* MAIN CONTENT */}
-      <Box
-        sx={{
-          flex: 1,
-          bgcolor: "#fff",
-          borderRadius: "30px",
-          p: 4,
-          display: "flex",
-          gap: 3,
-        }}
-      >
-        {/* LEFT — Conversation List */}
+      <Box sx={{ flex: 1, bgcolor: "#fff", borderRadius: "30px", p: 4, display: "flex", gap: 3 }}>
+        {/* LEFT - opportunity list */}
         <Box
           sx={{
             width: 330,
             bgcolor: "#F0F9F5",
             borderRadius: "20px",
-            paddingLeft: 2,
-            paddingRight: 2,
+            px: 2,
+            pt: 2,
             height: "100%",
             overflowY: "auto",
           }}
         >
-          <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
-            Conversations
+          <Typography variant="h6" sx={{ fontWeight: 700, mb: 1.5 }}>
+            Your Opportunities
           </Typography>
 
-          {conversations.length === 0 ? (
+          <Box sx={{ mb: 2 }}>
+            <SearchField value={search} onChange={setSearch} placeholder="Search opportunities" width="100%" />
+          </Box>
+
+          {opportunities.length === 0 && isApproverSession() ? (
+            <ApproverNothingYet />
+          ) : opportunities.length === 0 ? (
             <Typography sx={{ color: "#9CA3AF" }}>
-              No active conversations yet.
+              You have no approved or pending opportunities yet.
             </Typography>
+          ) : visibleOpportunities.length === 0 ? (
+            <Typography sx={{ color: "#9CA3AF" }}>No opportunities match "{search}".</Typography>
           ) : (
-            conversations.map((opp) => (
+            visibleOpportunities.map((opp) => (
               <Box
                 key={opp.Opportunity_ID}
-                onClick={() => handleSelectConversation(opp)}
+                onClick={() => handleSelect(opp)}
                 sx={{
                   p: 2,
                   mb: 1.5,
                   borderRadius: "16px",
                   cursor: "pointer",
-                  bgcolor:
-                    selectedOpp?.Opportunity_ID === opp.Opportunity_ID
-                      ? "#E8F5ED"
-                      : "#fff",
+                  bgcolor: selectedOpp?.Opportunity_ID === opp.Opportunity_ID ? "#E8F5ED" : "#fff",
                   "&:hover": { bgcolor: "#F1F5F4" },
                   border: "1px solid #e5e5e5",
                 }}
               >
-                <Typography sx={{ fontWeight: 700 }}>
-                  {opp.Title}
-                </Typography>
-
+                <Typography sx={{ fontWeight: 700 }}>{opp.Title}</Typography>
                 <Typography sx={{ fontSize: 13, color: "#6B7280" }}>
-                  Status: {opp.Approval_Status}
+                  {formatDate(opp.Date)} • {opp.Approval_Status}
                 </Typography>
               </Box>
             ))
           )}
         </Box>
 
-        {/* RIGHT — Messages */}
+        {/* RIGHT - announcements */}
         <Box sx={{ flex: 1, display: "flex", flexDirection: "column" }}>
-          {/* HEADER */}
-          <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-            <Typography variant="h6" sx={{ fontWeight: 700 }}>
-              Messages
-            </Typography>
+          <Typography variant="h6" sx={{ fontWeight: 700 }}>
+            Announcements{selectedOpp ? ` - ${selectedOpp.Title}` : ""}
+          </Typography>
+          <Typography variant="body2" sx={{ color: "#6B7280" }}>
+            Everyone registered for the opportunity can read these. Students cannot reply.
+          </Typography>
 
-            <IconButton sx={{ bgcolor: "#F3F4F6", width: 44, height: 44 }}>
-              <SearchRoundedIcon />
-            </IconButton>
-          </Box>
+          <ApproverRoleNote page="messages" sx={{ mt: 2 }} />
 
           <Divider sx={{ my: 2 }} />
 
-          {/* MESSAGE DISPLAY AREA */}
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError("")}>
+              {error}
+            </Alert>
+          )}
+
           <Box sx={{ flex: 1, overflowY: "auto", pr: 1 }}>
             {!selectedOpp ? (
               <Typography sx={{ color: "#9CA3AF" }}>
-                Select a conversation to view messages.
+                Select an opportunity to see and post its announcements.
               </Typography>
-            ) : messages.length === 0 ? (
-              <Typography sx={{ color: "#9CA3AF" }}>
-                No messages have been sent yet.
-              </Typography>
+            ) : announcements.length === 0 ? (
+              <Typography sx={{ color: "#9CA3AF" }}>No announcements have been posted yet.</Typography>
             ) : (
-              messages.map((msg) => (
-                <Box key={msg.timestamp + msg.senderName} sx={{ mb: 3 }}>
+              announcements.map((msg) => (
+                <Box key={msg.id} sx={{ mb: 3 }}>
                   <Box
                     sx={{
                       display: "inline-block",
@@ -193,59 +178,51 @@ export default function FacultyMessages() {
                       py: 1,
                       borderRadius: "12px",
                       mb: 0.5,
+                      whiteSpace: "pre-wrap",
                     }}
                   >
                     <Typography>{msg.message}</Typography>
                   </Box>
-
                   <Typography sx={{ fontSize: 12, color: "#9CA3AF" }}>
-                    {msg.senderName} • {formatDate(msg.timestamp)}
+                    {msg.senderName} • {formatTimestamp(msg.timestamp)}
                   </Typography>
                 </Box>
-
               ))
             )}
           </Box>
 
-          {/* INPUT AREA */}
+          {/* POST BOX */}
           {selectedOpp && (
             <Box sx={{ display: "flex", gap: 2, mt: 2 }}>
               <TextField
                 fullWidth
-                disabled={selectedOpp.Approval_Status !== "Approved"}
+                disabled={!canPost || posting}
                 placeholder={
-                  selectedOpp.Approval_Status === "Approved"
-                    ? "Type a message..."
-                    : "You cannot send messages until this opportunity is approved."
+                  canPost
+                    ? "Write an announcement for registered students..."
+                    : "You can post announcements once this opportunity is approved."
                 }
                 value={messageInput}
                 onChange={(e) => setMessageInput(e.target.value)}
-                sx={{
-                  bgcolor: "#F3F4F6",
-                  borderRadius: "12px",
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") postAnnouncement();
                 }}
+                sx={{ bgcolor: "#F3F4F6", borderRadius: "12px" }}
               />
-
               <Button
                 variant="contained"
-                disabled={selectedOpp.Approval_Status !== "Approved"}
+                disabled={!canPost || posting || !messageInput.trim()}
+                onClick={postAnnouncement}
                 sx={{
-                  bgcolor:
-                    selectedOpp.Approval_Status === "Approved"
-                      ? "#0B3D2E"
-                      : "#9CA3AF",
+                  bgcolor: "#0B3D2E",
                   px: 4,
                   borderRadius: "12px",
-                  "&:hover": {
-                    bgcolor:
-                      selectedOpp.Approval_Status === "Approved"
-                        ? "#0d4d38"
-                        : "#9CA3AF",
-                  },
+                  textTransform: "none",
+                  fontWeight: 600,
+                  "&:hover": { bgcolor: "#0d4d38" },
                 }}
-                onClick={sendMessage}
               >
-                SEND
+                {posting ? "Posting..." : "Post"}
               </Button>
             </Box>
           )}

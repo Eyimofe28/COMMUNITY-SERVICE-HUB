@@ -8,7 +8,7 @@ export default function Splash() {
   useEffect(() => {
     const timer = setTimeout(() => navigate("/welcome"), 5000);
     return () => clearTimeout(timer);
-  }, []);
+  }, [navigate]);
 
   return (
     <Fade in timeout={2000}>
