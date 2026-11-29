@@ -57,6 +57,13 @@ describe("planHours", () => {
     expect(planHours({ ...base, includeUpcoming: true })).toMatchObject({ counted: 36, remaining: 24, neededPerSemester: 12 });
   });
 
+  test("uses the student's own requirement (e.g. a confirmed transfer student's 40)", () => {
+    // R = 40 - 22.5 = 17.5; n = ceil(35 / 3) / 2 = 6; P = 22.5 + 6 * 3 = 40.5; extra = 18 - 17.5 = 0.5
+    const plan = planHours({ completed: 22.5, semestersLeft: 3, hoursPerSemester: 6, required: 40 });
+    expect(plan).toMatchObject({ remaining: 17.5, neededPerSemester: 6, projectedTotal: 40.5, onTrack: true, extra: 0.5 });
+    expect(planHours({ completed: 45, semestersLeft: 2, hoursPerSemester: 0, required: 40 }).done).toBe(true);
+  });
+
   test("invalid inputs give no plan", () => {
     expect(planHours({ completed: 0, semestersLeft: 0, hoursPerSemester: 5 })).toBeNull();
     expect(planHours({ completed: 0, semestersLeft: 2.5, hoursPerSemester: 5 })).toBeNull();

@@ -7,7 +7,8 @@
 // whether their pace is enough, and the formulas behind it (utils/serviceProgress.js).
 //
 // Props: completed (recorded hours), upcoming (hours of registered opportunities
-// whose attendance is not recorded yet).
+// whose attendance is not recorded yet), required (this student's requirement,
+// set by admins - standard or transfer).
 // The inputs are remembered in this browser only (per student), so the plan is
 // still there next visit; nothing is sent to the server.
 // =============================================================================
@@ -57,16 +58,16 @@ function readSaved() {
 const num = (n) => String(Number(n));
 
 // One coloured part of the progress bar
-function Segment({ value, color, label }) {
+function Segment({ value, color, label, required }) {
   if (value <= 0) return null;
   return (
     <Tooltip title={label} arrow>
-      <Box sx={{ width: `${(value / REQUIRED_HOURS) * 100}%`, bgcolor: color, height: "100%" }} />
+      <Box sx={{ width: `${(value / required) * 100}%`, bgcolor: color, height: "100%" }} />
     </Tooltip>
   );
 }
 
-export default function HoursPlanner({ completed, upcoming = 0 }) {
+export default function HoursPlanner({ completed, upcoming = 0, required = REQUIRED_HOURS }) {
   const saved = readSaved();
   const [semesters, setSemesters] = useState(saved.semesters ?? 4);
   const [pace, setPace] = useState(saved.pace ?? "");
@@ -88,15 +89,16 @@ export default function HoursPlanner({ completed, upcoming = 0 }) {
     includeUpcoming,
     semestersLeft: semesters,
     hoursPerSemester: pace === "" ? 0 : pace,
+    required,
   });
   const paceEntered = pace !== "" && isValidPace(pace);
   const paceError = pace !== "" && !isValidPace(pace);
 
   // Bar segments, capped so they never pass the 60-hour mark
-  const counted = Math.min(plan?.counted ?? completed, REQUIRED_HOURS);
+  const counted = Math.min(plan?.counted ?? completed, required);
   const recorded = Math.min(completed, counted);
   const fromUpcoming = counted - recorded;
-  const fromPace = paceEntered ? Math.min(plan.planned, REQUIRED_HOURS - counted) : 0;
+  const fromPace = paceEntered ? Math.min(plan.planned, required - counted) : 0;
 
   return (
     <Paper elevation={0} sx={{ borderRadius: "24px", border: "1px solid #FDE68A", bgcolor: "#FFFDF5", p: 3, mb: 4 }}>
@@ -157,8 +159,8 @@ export default function HoursPlanner({ completed, upcoming = 0 }) {
         <Box sx={{ mt: 2 }}>
           {plan.done ? (
             <Alert severity="success" sx={{ borderRadius: "14px" }}>
-              You have reached the {REQUIRED_HOURS}-hour requirement
-              {includeUpcoming && completed < REQUIRED_HOURS ? " once your registered opportunities are recorded" : ""}.
+              You have reached your {num(required)}-hour requirement
+              {includeUpcoming && completed < required ? " once your registered opportunities are recorded" : ""}.
             </Alert>
           ) : (
             <>
@@ -187,9 +189,9 @@ export default function HoursPlanner({ completed, upcoming = 0 }) {
 
           {/* BAR: recorded | registered (if counted) | planned at your pace | still missing */}
           <Box sx={{ display: "flex", height: 14, borderRadius: 7, overflow: "hidden", bgcolor: "#E5E7EB", mt: 2 }}>
-            <Segment value={recorded} color={GREEN} label={`Recorded: ${formatHours(recorded)}`} />
-            <Segment value={fromUpcoming} color="#10B981" label={`Registered: ${formatHours(fromUpcoming)}`} />
-            <Segment value={fromPace} color="#A7F3D0" label={`Your plan: ${formatHours(fromPace)}`} />
+            <Segment required={required} value={recorded} color={GREEN} label={`Recorded: ${formatHours(recorded)}`} />
+            <Segment required={required} value={fromUpcoming} color="#10B981" label={`Registered: ${formatHours(fromUpcoming)}`} />
+            <Segment required={required} value={fromPace} color="#A7F3D0" label={`Your plan: ${formatHours(fromPace)}`} />
           </Box>
           <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", mt: 1 }}>
             {[
@@ -216,7 +218,7 @@ export default function HoursPlanner({ completed, upcoming = 0 }) {
               <Box component="ul" sx={{ m: 0, pl: 2.5, "& li": { mb: 0.75 } }}>
                 <li>
                   <Typography variant="body2">
-                    <strong>Remaining</strong> = required − counted = {REQUIRED_HOURS} − {num(plan.counted)} ={" "}
+                    <strong>Remaining</strong> = required − counted = {num(required)} − {num(plan.counted)} ={" "}
                     <strong>{num(plan.remaining)}</strong> hours
                   </Typography>
                 </li>

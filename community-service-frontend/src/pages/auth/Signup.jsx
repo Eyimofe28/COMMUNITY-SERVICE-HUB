@@ -21,7 +21,7 @@
 //   fieldProps() instead of being repeated for every input.
 // =============================================================================
 
-import { Box, Button, TextField, Typography, Alert, ButtonBase } from "@mui/material";
+import { Box, Button, TextField, Typography, Alert, ButtonBase, RadioGroup, Radio, FormControlLabel } from "@mui/material";
 import SchoolRoundedIcon from "@mui/icons-material/SchoolRounded";
 import CastForEducationRoundedIcon from "@mui/icons-material/CastForEducationRounded";
 import { useState } from "react";
@@ -128,7 +128,8 @@ export default function Signup() {
     password: "",
     confirmPassword: "",
     role: "student",
-    department: ""
+    department: "",
+    transferStudent: false, // students only; confirmed later by the office
   });
 
   // Two short steps so the form always fits without scrolling:
@@ -200,6 +201,7 @@ export default function Signup() {
         password: form.password,
         role: form.role,
         department: form.role === "faculty" ? form.department : undefined,
+        transferStudent: form.role === "student" ? form.transferStudent : undefined,
       });
       // Account approval (P5a): the backend says whether an admin must approve first
       setLoginNotice(
@@ -271,6 +273,30 @@ export default function Signup() {
           {step === 1 ? (
           <>
           <RoleChoice value={form.role} onChange={(role) => setForm({ ...form, role })} />
+
+          {/* Students: first-year/continuing or transfer (sets the hours requirement
+              once the office confirms it) */}
+          {form.role === "student" && (
+            <Box sx={{ mt: -1, mb: 1.5 }}>
+              <Typography variant="body2" sx={{ color: "#374151", fontWeight: 600 }}>
+                I'm starting as a
+              </Typography>
+              <RadioGroup
+                row
+                value={form.transferStudent ? "transfer" : "standard"}
+                onChange={(e) => setForm({ ...form, transferStudent: e.target.value === "transfer" })}
+              >
+                <FormControlLabel value="standard" control={<Radio size="small" />} label="First-year / continuing student" />
+                <FormControlLabel value="transfer" control={<Radio size="small" />} label="Transfer student" />
+              </RadioGroup>
+              {form.transferStudent && (
+                <Typography variant="caption" sx={{ color: "#6B7280" }}>
+                  The Community Service office confirms transfer status; until then the standard hours
+                  requirement applies.
+                </Typography>
+              )}
+            </Box>
+          )}
 
           <Box sx={{ display: "flex", gap: 2 }}>
             <TextField label="First Name" fullWidth size="small" sx={{ mb: 0.5 }} {...fieldProps("firstName")} />
