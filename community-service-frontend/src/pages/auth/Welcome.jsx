@@ -1,62 +1,14 @@
 import { Box, Button, Typography, Paper } from "@mui/material";
 import { useNavigate } from "react-router-dom";
-import treeImage from "./tree4.jpg"; // <-- your local image
+import AuthBackground from "../../components/auth/AuthBackground";
+import TreeBlob from "../../components/auth/TreeBlob";
 
 export default function Welcome() {
   const navigate = useNavigate();
 
   return (
-    <Box
-      sx={{
-        height: "100vh",
-        position: "relative",
-        // Dark green page (site palette); the card's frosted side shows it through
-        background: "linear-gradient(135deg, #0B3D2E 0%, #144C3A 55%, #1B5C46 100%)",
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-        overflow: "hidden",
-        px: 2,
-      }}
-    >
-      {/* ---- BACKGROUND ----
-          Large soft mint shapes in two corners, plus light "bokeh" circles in
-          random sizes and places (a different arrangement on each visit). */}
-      <Box sx={{ position: "absolute", inset: 0, overflow: "hidden" }} aria-hidden="true">
-        <Box
-          component="svg"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          sx={{ position: "absolute", top: "-10%", right: "-8%", width: "55%", height: "60%", opacity: 0.18 }}
-        >
-          <path d="M30 0 C60 -4 100 6 100 40 C100 70 80 92 52 86 C28 80 30 56 14 44 C0 34 4 4 30 0 Z" fill="#43AF8F" />
-        </Box>
-        <Box
-          component="svg"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          sx={{ position: "absolute", bottom: "-18%", left: "-10%", width: "50%", height: "55%", opacity: 0.16 }}
-        >
-          <path d="M20 10 C44 -6 78 8 88 34 C98 62 76 96 46 96 C18 96 -4 74 2 48 C6 30 8 18 20 10 Z" fill="#43AF8F" />
-        </Box>
-
-        {[...Array(12)].map((_, i) => (
-          <Box
-            key={i}
-            sx={{
-              position: "absolute",
-              width: `${30 + Math.random() * 90}px`,
-              aspectRatio: "1",
-              background: "rgba(255, 255, 255, 0.07)",
-              borderRadius: "50%",
-              top: `${Math.random() * 92}%`,
-              left: `${Math.random() * 94}%`,
-              filter: "blur(2px)",
-            }}
-          />
-        ))}
-      </Box>
-
+    // Shared background with Login and Signup (components/auth/AuthBackground.jsx)
+    <AuthBackground>
       {/* ---- MAIN CARD ----
           The whole card is dark green; the white panel is a shape drawn on top
           with a curved edge (an SVG path stretched to the card), so it stays
@@ -67,7 +19,7 @@ export default function Welcome() {
         sx={{
           width: { xs: "100%", sm: "90%", md: "80%" },
           maxWidth: 1100,
-          height: { xs: "auto", md: "70%" },
+          height: { xs: "auto", md: "70vh" },
           minHeight: { xs: 560, md: 460 },
           borderRadius: "40px",
           display: "flex",
@@ -156,30 +108,8 @@ export default function Welcome() {
             />
           ))}
 
-          {/* Decoration: pale mint blob behind the tree */}
-          <Box sx={{ position: "relative", width: "62%", maxWidth: 300, display: "flex", justifyContent: "center", mb: 2.5 }}>
-            <Box
-              component="svg"
-              viewBox="0 0 100 100"
-              aria-hidden="true"
-              sx={{ position: "absolute", inset: "-14% -18%", width: "136%", height: "128%", zIndex: 0 }}
-            >
-              <path d="M52 4 C74 2 94 18 96 42 C98 66 84 92 58 96 C34 100 8 88 4 62 C0 38 12 20 26 12 C34 7 42 5 52 4 Z" fill="#E4F1EB" />
-              <path d="M54 18 C70 18 84 30 84 48 C84 68 70 82 52 82 C34 82 18 70 18 50 C18 32 36 18 54 18 Z" fill="#D5E9DF" opacity="0.7" />
-            </Box>
-            <img
-            src={treeImage}
-            alt="welcome illustration"
-            style={{
-              position: "relative",
-              zIndex: 1,
-              width: "88%",
-              maxWidth: 260,
-              objectFit: "contain",
-              mixBlendMode: "multiply", // blends the image's white edges into the blob
-            }}
-          />
-          </Box>
+          {/* The tree on its pale mint blob (shared with Login and Signup) */}
+          <TreeBlob sx={{ mb: 2.5 }} />
 
           <Typography variant="h5" sx={{ color: "#0B3D2E", fontWeight: "bold", position: "relative" }}>
             Welcome to the Community Service Hub
@@ -234,6 +164,6 @@ export default function Welcome() {
           </Button>
         </Box>
       </Paper>
-    </Box>
+    </AuthBackground>
   );
 }

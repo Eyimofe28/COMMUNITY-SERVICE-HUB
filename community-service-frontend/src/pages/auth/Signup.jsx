@@ -18,8 +18,9 @@
 //   fieldProps() instead of being repeated for every input.
 // =============================================================================
 
-import { Box, Button, TextField, Typography, Paper, IconButton, Alert } from "@mui/material";
-import ArrowBackIosNewIcon from "@mui/icons-material/ArrowBackIosNew";
+import { Box, Button, TextField, Typography, Alert, ButtonBase } from "@mui/material";
+import SchoolRoundedIcon from "@mui/icons-material/SchoolRounded";
+import CastForEducationRoundedIcon from "@mui/icons-material/CastForEducationRounded";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api, { getErrorMessage } from "../../api/axios";
@@ -28,6 +29,58 @@ import { isPasswordValid } from "../../utils/passwordRules";
 import { validateName, validateEmail, validateDepartment } from "../../utils/validation";
 import { setLoginNotice } from "../../utils/auth";
 import PasswordField from "../../components/PasswordField";
+import AuthBackground from "../../components/auth/AuthBackground";
+import AuthCard from "../../components/auth/AuthCard";
+import TreeBlob from "../../components/auth/TreeBlob";
+import ArrowButton from "../../components/auth/ArrowButton";
+
+// The two roles people can sign up as (admins are created by other admins)
+const ROLES = [
+  { value: "student", label: "Student", hint: "Find and join opportunities", Icon: SchoolRoundedIcon },
+  { value: "faculty", label: "Faculty", hint: "Create and run opportunities", Icon: CastForEducationRoundedIcon },
+];
+
+// Two big cards instead of a dropdown; works like a radio group (arrow keys
+// are not needed - each card is a button with aria-checked)
+function RoleChoice({ value, onChange }) {
+  return (
+    <Box role="radiogroup" aria-label="I am signing up as" sx={{ display: "flex", gap: 1.5, mb: 2.5 }}>
+      {ROLES.map(({ value: v, label, hint, Icon }) => {
+        const selected = value === v;
+        return (
+          <ButtonBase
+            key={v}
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(v)}
+            sx={{
+              flex: 1,
+              p: 1.75,
+              borderRadius: "16px",
+              border: "2px solid",
+              borderColor: selected ? "#0B3D2E" : "#E5E7EB",
+              bgcolor: selected ? "#F0F9F5" : "#fff",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "flex-start",
+              textAlign: "left",
+              transition: "border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease",
+              "&:hover": { borderColor: selected ? "#0B3D2E" : "#A7F3D0", transform: "translateY(-2px)" },
+              "&:focus-visible": { outline: "3px solid #A7F3D0", outlineOffset: 2 },
+              "@media (prefers-reduced-motion: reduce)": { transition: "none", "&:hover": { transform: "none" } },
+            }}
+          >
+            <Icon sx={{ color: selected ? "#0B3D2E" : "#9CA3AF", mb: 0.5, transition: "color 0.2s ease" }} />
+            <Typography sx={{ fontWeight: 700, color: "#111827" }}>{label}</Typography>
+            <Typography variant="caption" sx={{ color: "#6B7280" }}>
+              {hint}
+            </Typography>
+          </ButtonBase>
+        );
+      })}
+    </Box>
+  );
+}
 
 export default function Signup() {
   const navigate = useNavigate();
@@ -111,136 +164,84 @@ export default function Signup() {
   };
 
   return (
-    <Box
-      sx={{
-        minHeight: "100vh",
-        py: 4,
-        boxSizing: "border-box",
-        background: "#0B3D2E",
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-        position: "relative",
-      }}
-    >
-      {/* FLOATING GLOW EFFECT */}
-      <Box
-        sx={{
-          position: "absolute",
-          width: 480,
-          height: 680,
-          filter: "blur(60px)",
-          background: "rgba(0, 255, 120, 0.18)",
-          borderRadius: "40px",
-          animation: "pulse 4s infinite ease-in-out",
-          "@keyframes pulse": {
-            "0%": { opacity: 0.5 },
-            "50%": { opacity: 0.9 },
-            "100%": { opacity: 0.5 }
-          }
-        }}
-      />
-
-      {/* MAIN CARD */}
-      <Paper
-        component="form"
-        noValidate
-        onSubmit={handleSignup}
-        elevation={8}
-        sx={{
-          padding: 5,
-          width: 570,
-          borderRadius: "30px",
-          textAlign: "center",
-          backdropFilter: "blur(6px)",
-          position: "relative",
-          // ✨ GLOW AROUND CARD
-          boxShadow: "0 0 25px 5px rgba(0, 255, 140, 1)",
-        }}
-        
+    <AuthBackground>
+      <AuthCard
+        minHeight={640}
+        onBack={() => navigate("/welcome")}
+        side={
+          <>
+            <TreeBlob width="78%" maxWidth={230} sx={{ mb: 3 }} />
+            <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>
+              Join the Hub
+            </Typography>
+            <Typography sx={{ opacity: 0.8, mb: 4 }}>
+              Create your account to find service opportunities and track your hours.
+            </Typography>
+            <Typography variant="body2" sx={{ opacity: 0.8, mb: 1 }}>
+              Already have an account?
+            </Typography>
+            <Button
+              variant="outlined"
+              onClick={() => navigate("/login")}
+              sx={{ color: "#fff", borderColor: "rgba(255,255,255,0.8)", borderRadius: "12px", textTransform: "none", fontWeight: 600, px: 3 }}
+            >
+              Log in
+            </Button>
+          </>
+        }
       >
-        
-        {/* BACK BUTTON */}
-        <IconButton
-          onClick={() => navigate("/welcome")}
-          sx={{
-            position: "absolute",
-            top: 20,
-            left: 20,
-            color: "#0B3D2E",
-          }}
-        >
-          <ArrowBackIosNewIcon />
-        </IconButton>
+        <Box component="form" noValidate onSubmit={handleSignup}>
+          <Typography variant="h4" sx={{ mb: 0.5, fontWeight: 800, color: "#0B3D2E" }}>
+            Create account
+          </Typography>
+          <Typography sx={{ color: "#6B7280", mb: 2.5 }}>I am signing up as a...</Typography>
 
-        {/* TITLE */}
-        <Typography variant="h4" sx={{ mb: 3, fontWeight: "bold", mt: 1 }}>
-          Create Account
-        </Typography>
+          {serverError && (
+            <Alert severity="error" sx={{ mb: 2, borderRadius: "12px" }}>
+              {serverError}
+            </Alert>
+          )}
 
-        {serverError && (
-          <Alert severity="error" sx={{ mb: 2, textAlign: "left" }}>
-            {serverError}
-          </Alert>
-        )}
+          <RoleChoice value={form.role} onChange={(role) => setForm({ ...form, role })} />
 
-        {/* INPUTS */}
-        <Box sx={{ display: "flex", gap: 2 }}>
-          <TextField label="First Name" fullWidth sx={{ mb: 0.5 }} {...fieldProps("firstName")} />
-          <TextField label="Last Name" fullWidth sx={{ mb: 0.5 }} {...fieldProps("lastName")} />
+          <Box sx={{ display: "flex", gap: 2 }}>
+            <TextField label="First Name" fullWidth size="small" sx={{ mb: 0.5 }} {...fieldProps("firstName")} />
+            <TextField label="Last Name" fullWidth size="small" sx={{ mb: 0.5 }} {...fieldProps("lastName")} />
+          </Box>
+
+          <TextField
+            label="MVSU Email"
+            placeholder="first.last@mvsu.edu"
+            fullWidth
+            size="small"
+            sx={{ mb: 0.5 }}
+            {...fieldProps("email")}
+          />
+
+          {form.role === "faculty" && (
+            <TextField label="Department" fullWidth size="small" sx={{ mb: 0.5 }} {...fieldProps("department")} />
+          )}
+
+          <PasswordField label="Password" autoComplete="new-password" fullWidth size="small" sx={{ mb: 0.5 }} {...fieldProps("password")} />
+
+          <Box sx={{ mb: 2, px: 0.5 }}>
+            <PasswordRequirements password={form.password} />
+          </Box>
+
+          <PasswordField
+            label="Confirm Password"
+            autoComplete="new-password"
+            fullWidth
+            size="small"
+            sx={{ mb: 1 }}
+            {...fieldProps("confirmPassword")}
+          />
+
+          <ArrowButton type="submit" disabled={submitting}>
+            {submitting ? "Creating account..." : "Create account"}
+          </ArrowButton>
         </Box>
-
-        <TextField
-          label="MVSU Email"
-          placeholder="first.last@mvsu.edu"
-          fullWidth
-          sx={{ mb: 0.5 }}
-          {...fieldProps("email")}
-        />
-
-        <PasswordField label="Password" autoComplete="new-password" fullWidth sx={{ mb: 0.5 }} {...fieldProps("password")} />
-
-        <Box sx={{ mb: 2, px: 0.5 }}>
-          <PasswordRequirements password={form.password} />
-        </Box>
-
-        <PasswordField
-          label="Confirm Password"
-          autoComplete="new-password"
-          fullWidth
-          sx={{ mb: 0.5 }}
-          {...fieldProps("confirmPassword")}
-        />
-
-        <TextField
-          label="Role"
-          select
-          name="role"
-          value={form.role}
-          fullWidth
-          SelectProps={{ native: true }}
-          sx={{ mb: 2.5 }}
-          onChange={handleChange}
-        >
-          <option value="student">Student</option>
-          <option value="faculty">Faculty</option>
-        </TextField>
-
-        {form.role === "faculty" && (
-          <TextField label="Department" fullWidth sx={{ mb: 0.5 }} {...fieldProps("department")} />
-        )}
-
-        {/* SUBMIT BUTTON */}
-        <Button
-          type="submit"
-          variant="contained"
-          fullWidth
-          disabled={submitting}
-          sx={{ py: 1.4, fontSize: "1rem" }}
-        >
-          {submitting ? "Creating account..." : "Continue"}
-        </Button>
-      </Paper>
-    </Box>
+      </AuthCard>
+    </AuthBackground>
   );
 }
