@@ -163,12 +163,23 @@ export default function ApproverDashboard() {
   );
 
   return (
-    <Box sx={{ display: "flex", bgcolor: "#F5F5F7", height: "100vh", overflow: "hidden", paddingLeft: 3 }}>
+    <Box sx={{ display: "flex", bgcolor: "#F5F5F7", height: "100vh", overflow: "hidden", gap: 2, paddingLeft: 3 }}>
       {/* SIDEBAR: Approvals, My Opportunities, Announcements, Attendance, Log out */}
       <FacultySidebar active="approvals" />
 
-      {/* MAIN CONTENT AREA */}
-      <Box sx={{ flexGrow: 1, p: 5, display: "flex", flexDirection: "column", height: "100vh" }}>
+      {/* MAIN CONTENT AREA - same white rounded panel as the faculty and student pages */}
+      <Box
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          bgcolor: "#fff",
+          borderRadius: "30px",
+          p: 3.5,
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+        }}
+      >
 
         {/* HEADER */}
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>

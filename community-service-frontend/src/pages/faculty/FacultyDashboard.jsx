@@ -300,7 +300,7 @@ export default function FacultyDashboard() {
           <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
             {isExpiredPending(opp) ? (
               // Pending but its start time passed: nobody reviewed it in time
-              <Chip size="small" label="Expired" sx={{ fontWeight: 600, bgcolor: "#FEF3C7", color: "#92400E" }} />
+              <Chip size="small" label="Expired" sx={{ fontWeight: 600, bgcolor: "#ed5421", color: "#f5f0ec" }} />
             ) : (
               <Chip {...getStatusChipProps(opp.Approval_Status)} />
             )}

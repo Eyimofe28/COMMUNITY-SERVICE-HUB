@@ -52,6 +52,8 @@ export default function FacultySidebar({ active }) {
     <Box
       sx={{
         width: 90,
+        // Never squeezed by wide page content (it was narrower on the Approver page)
+        flexShrink: 0,
         bgcolor: "#0B3D2E",
         borderRadius: "40px",
         display: "flex",
