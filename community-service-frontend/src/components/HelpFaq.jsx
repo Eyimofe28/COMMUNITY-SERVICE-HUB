@@ -18,6 +18,7 @@ import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 
 import { APPROVER_CAN, APPROVER_CANNOT } from "./ApproverRole";
 import { ATTENDANCE_EDIT_DAYS, MAX_DAYS_AHEAD } from "../utils/dates";
+import { REQUIRED_HOURS } from "../utils/serviceProgress";
 
 // Simple bullet list inside an answer
 const List = ({ items }) => (
@@ -65,7 +66,18 @@ const STUDENT = [
       <P>
         After the opportunity, the faculty member in charge records attendance and the hours you served (up
         to the length of the opportunity). Those hours appear on your Service Progress page and count toward
-        your 60-hour goal.
+        your {REQUIRED_HOURS}-hour goal.
+      </P>
+    ),
+  },
+  {
+    q: "How do I plan the hours I have left?",
+    a: (
+      <P>
+        On Service Progress, open the "Plan your hours" tab: choose how many semesters you have left and it
+        shows the hours you need each semester (remaining hours divided by semesters, rounded up to the next
+        half hour). Enter the hours you can do per semester to see whether that pace is enough, and open
+        "How this is calculated" to see the maths with your numbers.
       </P>
     ),
   },

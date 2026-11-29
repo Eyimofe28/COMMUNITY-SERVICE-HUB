@@ -17,6 +17,8 @@ import StudentSidebar from "./StudentSidebar";
 import { formatDate, formatTimeRange, formatHours, attendanceCorrectableUntil } from "../../utils/dates";
 import SearchField from "../../components/SearchField";
 import LoadError from "../../components/LoadError";
+import HoursPlanner, { PLAN_GOLD } from "../../components/HoursPlanner";
+import { REQUIRED_HOURS, sumHours } from "../../utils/serviceProgress";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
 import { typeLabel } from "../../utils/opportunityTypes";
@@ -27,14 +29,15 @@ export default function CompletedOpportunities() {
   const [completed, setCompleted] = useState([]);
   // Past opportunities the student was marked absent from (earn 0 hours)
   const [missed, setMissed] = useState([]);
-  // 0 = Completed tab, 1 = Missed tab
+  // Hours of registered opportunities whose attendance is not recorded yet (planner)
+  const [upcomingHours, setUpcomingHours] = useState(0);
+  // 0 = Completed tab, 1 = Missed tab, 2 = Plan your hours (golden tab)
   const [tab, setTab] = useState(0);
   const [loading, setLoading] = useState(true);
   // Text in the header search box (L1). Filters the history lists only; the
   // hours total and the tab counts always include everything.
   const [search, setSearch] = useState("");
 
-  const TOTAL_REQUIRED_HOURS = 60;
 
   const [loadError, setLoadError] = useState("");
 
@@ -53,6 +56,13 @@ export default function CompletedOpportunities() {
         const all = [...(res.data.opportunities || [])].reverse();
         setCompleted(all.filter((opp) => opp.Attended === true));
         setMissed(all.filter((opp) => opp.Attended === false));
+        setUpcomingHours(
+          sumHours(
+            all
+              .filter((opp) => (opp.Attended === null || opp.Attended === undefined) && opp.Approval_Status === "Approved")
+              .map((opp) => opp.Duration)
+          )
+        );
       } catch (err) {
         setLoadError(getErrorMessage(err, "Failed to load your service history."));
       } finally {
@@ -64,10 +74,10 @@ export default function CompletedOpportunities() {
     fetchCompleted();
   }, [token, fetchCompleted]);
 
-  const totalHours = completed.reduce((sum, opp) => sum + Number(opp.Hours_Earned || 0), 0);
+  const totalHours = sumHours(completed.map((opp) => opp.Hours_Earned));
 
   const progressPercent = Math.min(
-    Math.round((totalHours / TOTAL_REQUIRED_HOURS) * 100),
+    Math.round((totalHours / REQUIRED_HOURS) * 100),
     100
   );
 
@@ -87,18 +97,21 @@ export default function CompletedOpportunities() {
       {/* LEFT SIDEBAR */}
       <StudentSidebar active="completed" />
 
-      {/* MAIN CONTENT */}
+      {/* MAIN CONTENT - header, progress banner and tabs stay put; only the list
+          below them scrolls (its own scroll area, not the whole page) */}
       <Box
         sx={{
           flex: 1,
           bgcolor: "#fff",
           borderRadius: "30px",
           p: 3.5,
-          overflow: "auto",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
         }}
       >
         {/* PAGE HEADER */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3, flexShrink: 0 }}>
           <Typography variant="h5" sx={{ fontWeight: 700 }}>
             Completed Opportunities
           </Typography>
@@ -122,6 +135,7 @@ export default function CompletedOpportunities() {
             px: 4,
             py: 3,
             mb: 4,
+            flexShrink: 0,
           }}
         >
           <Box>
@@ -129,7 +143,7 @@ export default function CompletedOpportunities() {
               Your Service Progress
             </Typography>
             <Typography sx={{ color: "#4B5563" }}>
-              You’ve completed {totalHours} of 60 required community service hours.
+              You’ve completed {totalHours} of {REQUIRED_HOURS} required community service hours.
             </Typography>
           </Box>
 
@@ -191,18 +205,26 @@ export default function CompletedOpportunities() {
         <Tabs
           value={tab}
           onChange={(e, v) => setTab(v)}
-          sx={{ mb: 3 }}
+          sx={{ mb: 2, flexShrink: 0 }}
           textColor="primary"
           indicatorColor="primary"
+          // The underline turns golden on the planner tab
+          slotProps={{ indicator: { sx: tab === 2 ? { bgcolor: PLAN_GOLD } : {} } }}
         >
           <Tab label={`Completed (${completed.length})`} sx={{ fontWeight: 600, color: "green" }} />
           <Tab label={`Missed (${missed.length})`} sx={{ fontWeight: 600, color: "red" }} />
+          <Tab label="Plan your hours" sx={{ fontWeight: 600, color: PLAN_GOLD, "&.Mui-selected": { color: PLAN_GOLD } }} />
         </Tabs>
 
+        {/* SCROLL AREA: only this part moves */}
+        <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", pr: 1, pt: 1 }}>
         {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}>
             <CircularProgress />
           </Box>
+        ) : tab === 2 ? (
+          /* ---------------- PLAN YOUR HOURS TAB (utils/serviceProgress.js) ---------------- */
+          <HoursPlanner completed={totalHours} upcoming={upcomingHours} />
         ) : tab === 0 ? (
           /* ---------------- COMPLETED TAB ---------------- */
           completed.length === 0 ? (
@@ -366,6 +388,7 @@ export default function CompletedOpportunities() {
             })
           )
         )}
+        </Box>
         </>
         )}
       </Box>
