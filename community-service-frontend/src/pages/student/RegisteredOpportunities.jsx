@@ -6,7 +6,6 @@ import {
   Box,
   Paper,
   Typography,
-  IconButton,
   Button,
   Avatar,
   Stack,
@@ -15,13 +14,7 @@ import {
   Alert,
 } from "@mui/material";
 
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
 import SchoolRoundedIcon from "@mui/icons-material/SchoolRounded";
-import ListAltRoundedIcon from "@mui/icons-material/ListAltRounded";
-import MailOutlineRoundedIcon from "@mui/icons-material/MailOutlineRounded";
-import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
-import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
-import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 
 import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
 import CleaningServicesRoundedIcon from "@mui/icons-material/CleaningServicesRounded";
@@ -33,6 +26,8 @@ import greetingsImg from "./checklist.jpg";
 import StudentSidebar from "./StudentSidebar";
 import { formatDate, formatTimeRange, formatHours, hasStarted } from "../../utils/dates";
 import { getErrorMessage } from "../../api/axios";
+import SearchField from "../../components/SearchField";
+import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 
 function getIconForCategory(category) {
   const normalized = (category || "").toLowerCase();
@@ -48,9 +43,10 @@ function getIconForCategory(category) {
 
 export default function RegisteredOpportunities() {
   const token = localStorage.getItem("token");
-  const firstName = localStorage.getItem("firstName") || "Student";
 
   const [registered, setRegistered] = useState([]);
+  // Text in the header search box (L1); filters the list below as you type
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState(null);
   const [unregisteringId, setUnregisteringId] = useState(null);
@@ -102,6 +98,10 @@ export default function RegisteredOpportunities() {
     }
   };
 
+  // Registrations matching the search box (all of them when it is empty)
+  const visibleRegistered = registered.filter((opp) =>
+    matchesSearch(opp, search, OPPORTUNITY_SEARCH_FIELDS)
+  );
 
   return (
     <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3}}>
@@ -119,14 +119,12 @@ export default function RegisteredOpportunities() {
         }}
       >
         {/* Top header */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", mb: 3 }}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
           <Typography variant="h5" sx={{ fontWeight: 700 }}>
             Registered Opportunities
           </Typography>
 
-          <IconButton sx={{ bgcolor: "#F3F4F6", width: 44, height: 44 }}>
-            <SearchRoundedIcon />
-          </IconButton>
+          <SearchField value={search} onChange={setSearch} placeholder="Search registrations" />
         </Box>
 
         {/* Greeting */}
@@ -164,8 +162,12 @@ export default function RegisteredOpportunities() {
           <Typography sx={{ textAlign: "center", color: "#6B7280", mt: 5 }}>
             You have not registered for any opportunities yet.
           </Typography>
+        ) : visibleRegistered.length === 0 ? (
+          <Typography sx={{ textAlign: "center", color: "#6B7280", mt: 5 }}>
+            No registrations match "{search}".
+          </Typography>
         ) : (
-          registered.map((opp) => {
+          visibleRegistered.map((opp) => {
             const id = opp.Opportunity_ID;
             const date = opp.Date ? formatDate(opp.Date) : "";
             const timeRange = formatTimeRange(opp.Start_Time, opp.End_Time);

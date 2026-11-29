@@ -101,11 +101,13 @@ exports.getMessages = async (req, res) => {
              FROM communication c
              JOIN users u ON c."Faculty_ID" = u."User_ID"
              WHERE c."Opportunity_ID" = $1
-             ORDER BY c."Timestamp" ASC`,
+             ORDER BY c."Timestamp" ASC, c."Communication_ID" ASC`,
             [opportunityId]
         );
 
+        // id: unique per announcement, used by the frontend as the list key (L8)
         const normalized = messages.map(msg => ({
+            id: msg.Communication_ID,
             message: msg.Message_Content,
             senderRole: "Faculty",
             timestamp: msg.Timestamp,

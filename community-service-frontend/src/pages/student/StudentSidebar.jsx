@@ -9,7 +9,7 @@ import { Box, Stack } from "@mui/material";
 
 import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
 import ListAltRoundedIcon from "@mui/icons-material/ListAltRounded";
-import MailOutlineRoundedIcon from "@mui/icons-material/MailOutlineRounded";
+import CampaignRoundedIcon from "@mui/icons-material/CampaignRounded";
 import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
@@ -23,7 +23,7 @@ export default function StudentSidebar({ active }) {
     { icon: <HomeRoundedIcon />, route: "/student/dashboard", key: "dashboard", label: "Dashboard" },
     { icon: <ListAltRoundedIcon />, route: "/student/registered", key: "registered", label: "Registered Opportunities" },
     { icon: <EmojiEventsRoundedIcon />, route: "/student/completed", key: "completed", label: "Completed & Missed" },
-    { icon: <MailOutlineRoundedIcon />, route: "/student/messages", key: "messages", label: "Messages" },
+    { icon: <CampaignRoundedIcon />, route: "/student/messages", key: "messages", label: "Announcements" },
   ];
 
   return (

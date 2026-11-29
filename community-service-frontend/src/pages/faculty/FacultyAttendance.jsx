@@ -17,7 +17,6 @@ import {
   Box,
   Paper,
   Typography,
-  IconButton,
   Divider,
   CircularProgress,
   List,
@@ -31,12 +30,13 @@ import {
   Alert,
 } from "@mui/material";
 
-import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 
 import FacultySidebar from "./FacultySidebar";
 import { formatDate } from "../../utils/dates";
+import SearchField from "../../components/SearchField";
+import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 
 // =============================================================
 //                     MODAL STYLING
@@ -70,6 +70,8 @@ export default function FacultyAttendance() {
   const [opps, setOpps] = useState([]);
   const [loadingOpps, setLoadingOpps] = useState(true);
   const [selectedOppId, setSelectedOppId] = useState(null);
+  // Text in the search box above the opportunity list (L1)
+  const [search, setSearch] = useState("");
 
   const [students, setStudents] = useState([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
@@ -226,6 +228,9 @@ export default function FacultyAttendance() {
   // ---------------------------------------------------
   // RENDER
   // ---------------------------------------------------
+  // Opportunities matching the search box (all of them when it is empty)
+  const visibleOpps = opps.filter((opp) => matchesSearch(opp, search, OPPORTUNITY_SEARCH_FIELDS));
+
   return (
     <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3}}>
       <FacultySidebar active="attendance" />
@@ -261,9 +266,10 @@ export default function FacultyAttendance() {
             }}
           >
             <Typography sx={{ fontWeight: 700 }}>Your Opportunities</Typography>
-            <IconButton sx={{ bgcolor: "#E5E7EB" }}>
-              <SearchRoundedIcon fontSize="small" />
-            </IconButton>
+          </Box>
+
+          <Box sx={{ mb: 1.5 }}>
+            <SearchField value={search} onChange={setSearch} placeholder="Search opportunities" width="100%" />
           </Box>
 
           <Typography variant="body2" sx={{ color: "#6B7280", mb: 1 }}>
@@ -278,9 +284,13 @@ export default function FacultyAttendance() {
             <Typography sx={{ mt: 2, color: "#6B7280" }}>
               You don&apos;t have any approved opportunities yet.
             </Typography>
+          ) : visibleOpps.length === 0 ? (
+            <Typography sx={{ mt: 2, color: "#6B7280" }}>
+              No opportunities match "{search}".
+            </Typography>
           ) : (
             <List>
-              {opps.map((opp) => (
+              {visibleOpps.map((opp) => (
                 <ListItemButton
                   key={opp.Opportunity_ID}
                   selected={selectedOppId === opp.Opportunity_ID}
