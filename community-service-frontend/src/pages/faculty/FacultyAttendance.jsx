@@ -66,7 +66,6 @@ const hoursError = (value, maxHours) => {
 
 export default function FacultyAttendance() {
   const token = localStorage.getItem("token");
-  const firstName = localStorage.getItem("firstName") || "Faculty";
 
   const [opps, setOpps] = useState([]);
   const [loadingOpps, setLoadingOpps] = useState(true);
@@ -246,36 +245,28 @@ export default function FacultyAttendance() {
           gap: 3,
         }}
       >
-        {/* LEFT: Opportunity list */}
+        {/* LEFT: Opportunity list (same look as the Announcements page) */}
         <Paper
           elevation={0}
           sx={{
-            width: "30%",
+            width: 330,
+            flexShrink: 0,
             borderRadius: "20px",
-            p: 2.5,
-            bgcolor: "#F9FAFB",
+            px: 2,
+            pt: 2,
+            bgcolor: "#F0F9F5",
             display: "flex",
             flexDirection: "column",
+            overflowY: "auto",
           }}
         >
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "space-between",
-              mb: 2,
-              alignItems: "center",
-            }}
-          >
-            <Typography sx={{ fontWeight: 700 }}>Your Opportunities</Typography>
-          </Box>
+          <Typography variant="h6" sx={{ fontWeight: 700, mb: 1.5 }}>
+            Your Opportunities
+          </Typography>
 
-          <Box sx={{ mb: 1.5 }}>
+          <Box sx={{ mb: 2 }}>
             <SearchField value={search} onChange={setSearch} placeholder="Search opportunities" width="100%" />
           </Box>
-
-          <Typography variant="body2" sx={{ color: "#6B7280", mb: 1 }}>
-            Select an approved opportunity to mark attendance.
-          </Typography>
 
           {loadingOpps ? (
             <Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
@@ -329,30 +320,12 @@ export default function FacultyAttendance() {
             flexDirection: "column",
           }}
         >
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <Box>
-              <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                Attendance & Registrations
-              </Typography>
-              <Typography variant="body2" sx={{ color: "#6B7280" }}>
-                {selectedOpp
-                  ? `Opportunity: ${selectedOpp.Title}`
-                  : "Select an opportunity on the left."}
-              </Typography>
-            </Box>
-
-            <Box sx={{ textAlign: "right" }}>
-              <Typography variant="body2" sx={{ color: "#6B7280" }}>
-                Hello, {firstName}
-              </Typography>
-            </Box>
-          </Box>
+          <Typography variant="h6" sx={{ fontWeight: 700 }}>
+            Attendance & Registrations{selectedOpp ? ` - ${selectedOpp.Title}` : ""}
+          </Typography>
+          <Typography variant="body2" sx={{ color: "#6B7280" }}>
+            Mark who attended your approved opportunities. Hours are added to each student's service progress.
+          </Typography>
 
           {/* Approvers only: attendance is limited to their own opportunities */}
           <ApproverRoleNote page="attendance" sx={{ mt: 2 }} />
@@ -376,7 +349,7 @@ export default function FacultyAttendance() {
 
           {!selectedOppId ? (
             <Typography sx={{ color: "#6B7280", mt: 2 }}>
-              Select an opportunity to view registered students.
+              Select an opportunity to take attendance.
             </Typography>
           ) : loadingStudents ? (
             <Box sx={{ display: "flex", justifyContent: "center", mt: 4 }}>
