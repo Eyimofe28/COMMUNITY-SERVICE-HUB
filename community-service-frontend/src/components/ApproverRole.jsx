@@ -43,7 +43,7 @@ export const APPROVER_CANNOT = [
   "Create new opportunities. Faculty members do that.",
   "Review your own opportunities. Another approver or an administrator does.",
   "Change a decision once students have registered (an administrator can cancel the opportunity instead). Rejections can't be undone, but the faculty member can fix and resubmit.",
-  "Approve an opportunity after its start time has passed (you can still reject it to clear it from the queue).",
+  "Approve an opportunity after its start time has passed. It leaves your queue automatically and the faculty member can reschedule it.",
   "See other faculty members' announcements, registered students or attendance.",
 ];
 

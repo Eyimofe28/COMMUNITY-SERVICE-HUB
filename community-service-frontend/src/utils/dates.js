@@ -44,6 +44,13 @@ export function hasStarted(date, startTime) {
   return day < now.date || (day === now.date && startTime.slice(0, 5) <= now.time);
 }
 
+// "Expired": still Pending when its start time passed, i.e. nobody reviewed it in
+// time. Worked out from the date every time (not stored), so changing the date
+// on the edit form makes it an ordinary pending opportunity again. Expired ones
+// leave the approvers' queue (backend listPending) and can no longer be approved.
+export const isExpiredPending = (opp) =>
+  opp?.Approval_Status === "Pending" && hasStarted(opp.Date, opp.Start_Time);
+
 // Last day faculty can still correct attendance for an event on `date`,
 // or null once that day has passed
 export function attendanceCorrectableUntil(date) {

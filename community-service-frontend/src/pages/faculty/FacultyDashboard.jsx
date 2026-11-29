@@ -26,6 +26,7 @@ import {
   Tabs,
   Tab,
   Button,
+  Alert,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -37,7 +38,7 @@ import {
 import FacultySidebar from "./FacultySidebar";
 import { getSession } from "../../utils/auth";
 import greetingsImg from "./greetings.png";
-import { formatDate, formatTimeRange, formatHours, hasStarted } from "../../utils/dates";
+import { formatDate, formatTimeRange, formatHours, hasStarted, isExpiredPending } from "../../utils/dates";
 import SearchField from "../../components/SearchField";
 import LoadError from "../../components/LoadError";
 import { useFeedback } from "../../components/Feedback";
@@ -297,7 +298,12 @@ export default function FacultyDashboard() {
           </Box>
 
           <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
-            <Chip {...getStatusChipProps(opp.Approval_Status)} />
+            {isExpiredPending(opp) ? (
+              // Pending but its start time passed: nobody reviewed it in time
+              <Chip size="small" label="Expired" sx={{ fontWeight: 600, bgcolor: "#FEF3C7", color: "#92400E" }} />
+            ) : (
+              <Chip {...getStatusChipProps(opp.Approval_Status)} />
+            )}
           </Box>
         </Box>
 
@@ -327,6 +333,14 @@ export default function FacultyDashboard() {
                 </Typography>
               )}
 
+              {/* Expired: explain, and point to the two ways out */}
+              {isExpiredPending(opp) && (
+                <Alert severity="warning" sx={{ mt: 1, borderRadius: "12px" }}>
+                  This opportunity wasn't reviewed before its start time, so it can no longer be approved and has
+                  left the approvers' queue. Edit it with a new date to send it back for review, or withdraw it.
+                </Alert>
+              )}
+
               {/* Rejection reason (only on rejected opportunities) */}
               {opp.Approval_Status === "Rejected" && opp.Rejection_Reason && (
                 <Typography variant="body2" sx={{ color: "#B91C1C", mt: 1 }}>
@@ -347,7 +361,7 @@ export default function FacultyDashboard() {
             <Stack direction="row" spacing={1} sx={{ mt: 2 }} onClick={(e) => e.stopPropagation()}>
               {opp.Approval_Status === "Pending" && (
                 <Button size="small" variant="contained" sx={{ bgcolor: "#0B3D2E", textTransform: "none" }} onClick={() => openEditor(opp)}>
-                  Edit
+                  {isExpiredPending(opp) ? "Reschedule" : "Edit"}
                 </Button>
               )}
               {opp.Approval_Status === "Rejected" && (
