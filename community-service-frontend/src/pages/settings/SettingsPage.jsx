@@ -1,20 +1,31 @@
 // =============================================================================
 // Settings & Help - /settings for students, faculty and approvers
 // -----------------------------------------------------------------------------
-// Three sections on one page:
-//   Account   - who you are (read-only; the office contact changes details)
-//   Security  - change password (signs out every other device)
-//   Help      - role-aware FAQ (components/HelpFaq.jsx); /settings#help jumps
-//               straight here (e.g. from the approver role card)
-// Admins change their password on the Admin Dashboard, under "Admins & Settings".
+// An interactive, one-card-at-a-time layout on the dark green of the login
+// page. The current card floats with the login page's green glow:
+//   1. Account   - who you are (read-only; the office contact changes details)
+//   2. Password  - change password (signs out every other device)
+//   3. Help      - role-aware FAQ (components/HelpFaq.jsx)
+// Move between cards with the side arrows, the step buttons underneath, or the
+// keyboard's left / right arrow keys. /settings#help opens the Help card
+// (e.g. from the approver role card). Admins change their password on the
+// Admin Dashboard, under "Admins & Settings".
+//
+// ACCESSIBILITY: the floating animation is switched off for people who ask
+// their system for reduced motion.
 //
 // API: GET /auth/me (account details, member since, office contact),
 //      POST /auth/change-password
 // =============================================================================
 
-import { useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
-import { Box, Paper, Typography, Stack, CircularProgress, Alert, Avatar, Chip } from "@mui/material";
+import { useCallback, useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Box, Paper, Typography, Stack, CircularProgress, Alert, Avatar, Chip, IconButton, Button } from "@mui/material";
+import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
+import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
+import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
+import LockRoundedIcon from "@mui/icons-material/LockRounded";
+import HelpRoundedIcon from "@mui/icons-material/HelpRounded";
 
 import api, { getErrorMessage } from "../../api/axios";
 import { getSession } from "../../utils/auth";
@@ -26,6 +37,19 @@ import HelpFaq from "../../components/HelpFaq";
 
 // How each role is described on the page
 const ROLE_LABELS = { student: "Student", faculty: "Faculty", approver: "Faculty (Approver)" };
+
+// The three cards, in order. `hash` is the URL fragment that opens each one.
+const STEPS = [
+  { key: "account", hash: "#account", label: "Account", icon: <PersonRoundedIcon fontSize="small" />, width: 520 },
+  { key: "password", hash: "#password", label: "Password", icon: <LockRoundedIcon fontSize="small" />, width: 520 },
+  { key: "help", hash: "#help", label: "Help & FAQ", icon: <HelpRoundedIcon fontSize="small" />, width: 760 },
+];
+
+const stepFromHash = (hash) => Math.max(0, STEPS.findIndex((s) => s.hash === hash));
+
+// Login page look: dark green background, white card with a green glow
+const GREEN = "#0B3D2E";
+const GLOW = "0 0 25px 5px rgba(0, 255, 140, 1)";
 
 // One label / value line in the Account card
 function Detail({ label, value }) {
@@ -39,24 +63,42 @@ function Detail({ label, value }) {
   );
 }
 
-// Small heading above each section
-function SectionTitle({ children, id }) {
-  return (
-    <Typography id={id} variant="overline" sx={{ display: "block", color: "#6B7280", fontWeight: 700, letterSpacing: 1, mb: 1 }}>
-      {children}
-    </Typography>
-  );
-}
-
 const initialsOf = (account) =>
   `${account.firstName?.[0] || ""}${account.lastName?.[0] || ""}`.toUpperCase() || "?";
 
+// Round arrow button beside the card
+function ArrowButton({ direction, disabled, onClick, label }) {
+  return (
+    <IconButton
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      sx={{
+        width: 52,
+        height: 52,
+        flexShrink: 0,
+        bgcolor: "rgba(255,255,255,0.12)",
+        color: "#fff",
+        "&:hover": { bgcolor: "rgba(255,255,255,0.22)" },
+        "&.Mui-disabled": { color: "rgba(255,255,255,0.25)" },
+      }}
+    >
+      {direction === "left" ? <ChevronLeftRoundedIcon fontSize="large" /> : <ChevronRightRoundedIcon fontSize="large" />}
+    </IconButton>
+  );
+}
+
 export default function SettingsPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
   // Account details from GET /auth/me
   const [account, setAccount] = useState(null);
   const [error, setError] = useState("");
-  const location = useLocation();
-  const helpRef = useRef(null);
+
+  // Which card is showing, and which way the last move went (for the slide-in)
+  const [step, setStep] = useState(() => stepFromHash(location.hash));
+  const [direction, setDirection] = useState(1);
 
   useEffect(() => {
     api
@@ -65,89 +107,199 @@ export default function SettingsPage() {
       .catch((err) => setError(getErrorMessage(err, "Failed to load your account.")));
   }, []);
 
-  // /settings#help: scroll to the Help section once the page has content
+  // A link to /settings#help (or #password) opens that card
   useEffect(() => {
-    if (location.hash === "#help" && account && helpRef.current) {
-      helpRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [location.hash, account]);
+    if (location.hash) setStep(stepFromHash(location.hash));
+  }, [location.hash]);
+
+  const goTo = useCallback(
+    (next) => {
+      if (next < 0 || next >= STEPS.length || next === step) return;
+      setDirection(next > step ? 1 : -1);
+      setStep(next);
+      // Keep the URL in step, so refreshing or sharing the link opens the same card
+      navigate({ hash: STEPS[next].hash }, { replace: true });
+    },
+    [step, navigate]
+  );
+
+  // Left / right arrow keys move between cards - but not while typing in a field
+  useEffect(() => {
+    const onKey = (e) => {
+      const tag = e.target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || e.target.isContentEditable) return;
+      if (e.key === "ArrowLeft") goTo(step - 1);
+      if (e.key === "ArrowRight") goTo(step + 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [step, goTo]);
 
   const role = account?.role || getSession().role;
   const officeContact = account?.officeContact || "the Community Service office";
+  const current = STEPS[step];
 
   // Students get the student sidebar; faculty and approvers the faculty one
   const sidebar = role === "student" ? <StudentSidebar active="settings" /> : <FacultySidebar active="settings" />;
+
+  // ---- Card contents ----
+  const accountCard = !account ? (
+    error ? <Alert severity="error">{error}</Alert> : <CircularProgress size={24} />
+  ) : (
+    <>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 3 }}>
+        <Avatar sx={{ width: 72, height: 72, bgcolor: GREEN, fontSize: 26, fontWeight: 700 }}>
+          {initialsOf(account)}
+        </Avatar>
+        <Box>
+          <Typography variant="h5" sx={{ fontWeight: 800, lineHeight: 1.2 }}>
+            {account.firstName} {account.lastName}
+          </Typography>
+          <Chip
+            label={ROLE_LABELS[account.role] || account.role}
+            size="small"
+            sx={{ mt: 0.75, bgcolor: "#D1FAE5", color: "#065F46", fontWeight: 600 }}
+          />
+        </Box>
+      </Box>
+      <Stack spacing={2}>
+        <Detail label="Email" value={account.email} />
+        {account.department && <Detail label="Department" value={account.department} />}
+        {account.memberSince && <Detail label="Member since" value={formatDate(campusDateOf(account.memberSince))} />}
+        <Typography variant="body2" sx={{ color: "#6B7280" }}>
+          To change your name, email or department, contact {officeContact}.
+        </Typography>
+      </Stack>
+    </>
+  );
+
+  const passwordCard = (
+    <>
+      <ChangePasswordCard title="Change Password" />
+      <Typography variant="body2" sx={{ color: "#6B7280", px: 3, pb: 1 }}>
+        Changing your password signs you out on every other device.
+      </Typography>
+    </>
+  );
+
+  const helpCard = (
+    <>
+      <Typography variant="h6" sx={{ fontWeight: 700 }}>
+        Help &amp; FAQ
+      </Typography>
+      <Typography variant="body2" sx={{ color: "#6B7280", mb: 2 }}>
+        Answers for your role. Still stuck? Contact {officeContact}.
+      </Typography>
+      <Box sx={{ maxHeight: "48vh", overflowY: "auto", pr: 1 }}>
+        <HelpFaq role={role} officeContact={officeContact} />
+      </Box>
+    </>
+  );
+
+  const content = { account: accountCard, password: passwordCard, help: helpCard }[current.key];
 
   return (
     <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3 }}>
       {sidebar}
 
-      <Box sx={{ flex: 1, bgcolor: "#fff", borderRadius: "30px", p: 3.5, overflow: "auto" }}>
-        <Typography variant="h5" sx={{ fontWeight: 700, mb: 3 }}>
+      {/* MAIN AREA - dark green like the login page */}
+      <Box
+        sx={{
+          flex: 1,
+          bgcolor: GREEN,
+          borderRadius: "30px",
+          p: 3.5,
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+        }}
+      >
+        <Typography variant="h5" sx={{ fontWeight: 700, color: "#fff" }}>
           Settings &amp; Help
         </Typography>
+        <Typography variant="body2" sx={{ color: "rgba(255,255,255,0.7)" }}>
+          Use the arrows (or your keyboard's arrow keys) to move between cards.
+        </Typography>
 
-        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+        {/* STAGE: arrow - floating card - arrow */}
+        <Box sx={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 3, minHeight: 0, py: 3 }}>
+          <ArrowButton
+            direction="left"
+            disabled={step === 0}
+            onClick={() => goTo(step - 1)}
+            label={step > 0 ? `Previous: ${STEPS[step - 1].label}` : "Previous"}
+          />
 
-        <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap", alignItems: "flex-start", mb: 4 }}>
-          {/* ACCOUNT (read-only) */}
-          <Box sx={{ flex: "1 1 320px" }}>
-            <SectionTitle>Account</SectionTitle>
-            <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", bgcolor: "#F0F9F5" }}>
-              {!account ? (
-                !error && <CircularProgress size={24} />
-              ) : (
-                <>
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 3 }}>
-                    <Avatar sx={{ width: 64, height: 64, bgcolor: "#0B3D2E", fontSize: 24, fontWeight: 700 }}>
-                      {initialsOf(account)}
-                    </Avatar>
-                    <Box>
-                      <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-                        {account.firstName} {account.lastName}
-                      </Typography>
-                      <Chip
-                        label={ROLE_LABELS[account.role] || account.role}
-                        size="small"
-                        sx={{ mt: 0.75, bgcolor: "#D1FAE5", color: "#065F46", fontWeight: 600 }}
-                      />
-                    </Box>
-                  </Box>
-
-                  <Stack spacing={2}>
-                    <Detail label="Email" value={account.email} />
-                    {account.department && <Detail label="Department" value={account.department} />}
-                    {account.memberSince && (
-                      <Detail label="Member since" value={formatDate(campusDateOf(account.memberSince))} />
-                    )}
-                    <Typography variant="body2" sx={{ color: "#6B7280" }}>
-                      To change your name, email or department, contact {officeContact}.
-                    </Typography>
-                  </Stack>
-                </>
-              )}
+          {/* Outer box floats (login animation); inner box slides in on each change */}
+          <Box
+            sx={{
+              width: "100%",
+              maxWidth: current.width,
+              transition: "max-width 0.3s ease",
+              animation: "settingsFloat 4s ease-in-out infinite",
+              "@keyframes settingsFloat": {
+                "0%": { transform: "translateY(0px)" },
+                "50%": { transform: "translateY(-12px)" },
+                "100%": { transform: "translateY(0px)" },
+              },
+              "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+            }}
+          >
+            <Paper
+              key={current.key}
+              elevation={0}
+              role="region"
+              aria-label={current.label}
+              sx={{
+                p: current.key === "password" ? 0 : 4,
+                borderRadius: "25px",
+                bgcolor: "#fff",
+                boxShadow: GLOW,
+                animation: `settingsSlide${direction > 0 ? "Next" : "Prev"} 0.35s ease`,
+                "@keyframes settingsSlideNext": {
+                  from: { opacity: 0, transform: "translateX(40px)" },
+                  to: { opacity: 1, transform: "translateX(0)" },
+                },
+                "@keyframes settingsSlidePrev": {
+                  from: { opacity: 0, transform: "translateX(-40px)" },
+                  to: { opacity: 1, transform: "translateX(0)" },
+                },
+                "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+              }}
+            >
+              {content}
             </Paper>
           </Box>
 
-          {/* SECURITY */}
-          <Box sx={{ flex: "1 1 380px" }}>
-            <SectionTitle>Security</SectionTitle>
-            <Box sx={{ border: "1px solid #E5E7EB", borderRadius: "20px" }}>
-              <ChangePasswordCard />
-            </Box>
-            <Typography variant="body2" sx={{ color: "#6B7280", mt: 1, px: 1 }}>
-              Changing your password signs you out on every other device.
-            </Typography>
-          </Box>
+          <ArrowButton
+            direction="right"
+            disabled={step === STEPS.length - 1}
+            onClick={() => goTo(step + 1)}
+            label={step < STEPS.length - 1 ? `Next: ${STEPS[step + 1].label}` : "Next"}
+          />
         </Box>
 
-        {/* HELP & FAQ */}
-        <Box ref={helpRef} sx={{ scrollMarginTop: 16 }}>
-          <SectionTitle id="help">Help &amp; FAQ</SectionTitle>
-          <Typography variant="body2" sx={{ color: "#6B7280", mb: 2 }}>
-            Answers for your role. Still stuck? Contact {officeContact}.
-          </Typography>
-          <HelpFaq role={role} officeContact={officeContact} />
+        {/* STEP BUTTONS: jump straight to a card; also shows where you are */}
+        <Box sx={{ display: "flex", justifyContent: "center", gap: 1.5, flexWrap: "wrap" }}>
+          {STEPS.map((s, i) => (
+            <Button
+              key={s.key}
+              startIcon={s.icon}
+              onClick={() => goTo(i)}
+              aria-current={i === step ? "step" : undefined}
+              sx={{
+                textTransform: "none",
+                fontWeight: 600,
+                borderRadius: "999px",
+                px: 2.5,
+                color: i === step ? GREEN : "#fff",
+                bgcolor: i === step ? "#fff" : "rgba(255,255,255,0.12)",
+                "&:hover": { bgcolor: i === step ? "#fff" : "rgba(255,255,255,0.22)" },
+              }}
+            >
+              {s.label}
+            </Button>
+          ))}
         </Box>
       </Box>
     </Box>
