@@ -42,7 +42,9 @@ const ROLES = [
   { key: "faculty", label: "New faculty accounts" },
 ];
 
-export default function AccountApprovalCard() {
+// fill: stretch to the space the admin page gives it; the switches and tabs stay
+// put and only the account list scrolls (same as Users and Opportunities)
+export default function AccountApprovalCard({ fill = false }) {
   // { student: true/false, faculty: true/false } - true = approval required
   const [settings, setSettings] = useState(null);
   // Accounts waiting for a decision, and accounts that were declined
@@ -127,7 +129,16 @@ export default function AccountApprovalCard() {
   const accounts = tab === 0 ? pending : declined;
 
   return (
-    <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", mb: 3 }}>
+    <Paper
+      elevation={0}
+      sx={{
+        p: 3,
+        borderRadius: "20px",
+        mb: fill ? 0 : 3,
+        boxShadow: "0 1px 2px rgba(11,61,46,0.06)",
+        ...(fill && { flex: { md: 1 }, minHeight: { md: 0 }, display: "flex", flexDirection: "column" }),
+      }}
+    >
       <Typography variant="h6" sx={{ fontWeight: 700 }}>
         Account Approval
       </Typography>
@@ -190,7 +201,11 @@ export default function AccountApprovalCard() {
               {tab === 0 ? "No accounts are waiting for approval." : "No declined accounts."}
             </Typography>
           ) : (
-            <Stack divider={<Divider />} spacing={1.5} sx={{ mt: 2 }}>
+            <Stack
+              divider={<Divider />}
+              spacing={1.5}
+              sx={{ mt: 2, overflowY: "auto", overflowX: "hidden", pr: 2, ...(fill ? { flex: { md: 1 }, minHeight: { md: 0 } } : { maxHeight: 420 }) }}
+            >
               {accounts.map((a) => (
                 <Box
                   key={a.User_ID}
