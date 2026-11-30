@@ -67,6 +67,10 @@ router.get("/statistics", auth, isAdmin, statistics.getStatistics);
 router.put("/settings/required-hours", auth, isAdmin, accountApproval.updateRequiredHours);
 router.patch("/students/:userId/transfer", auth, isAdmin, accountApproval.setTransferStatus);
 
+// Most students one opportunity can take (migration 010)
+router.get("/settings/max-capacity", auth, isAdmin, accountApproval.getMaxCapacitySetting);
+router.put("/settings/max-capacity", auth, isAdmin, accountApproval.updateMaxCapacity);
+
 // Pending / declined accounts and decisions
 router.get("/accounts", auth, isAdmin, accountApproval.listAccounts);
 router.post("/accounts/approve-all", auth, isAdmin, accountApproval.approveAllPending);

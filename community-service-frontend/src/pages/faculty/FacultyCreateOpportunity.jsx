@@ -77,6 +77,14 @@ export default function FacultyCreateOpportunity() {
   const [mode, setMode] = useState(editId ? null : "create"); // null while loading
   const [rejectionReason, setRejectionReason] = useState("");
   const [loadError, setLoadError] = useState("");
+  // Most students an opportunity can take (admin setting, default 150)
+  const [maxCapacity, setMaxCapacity] = useState(150);
+  useEffect(() => {
+    api
+      .get("/opportunity/limits")
+      .then((res) => setMaxCapacity(Number(res.data.maxCapacity) || 150))
+      .catch(() => {}); // the server checks the limit anyway
+  }, []);
   // Editing an expired pending opportunity (its start time passed before review)
   const [expired, setExpired] = useState(false);
   // true once the faculty member picks a type themselves; until then the type
@@ -183,7 +191,9 @@ export default function FacultyCreateOpportunity() {
     if (form.Description.length > 1000) return "Description must be 1000 characters or fewer.";
     if (form.Capacity !== "") {
       const n = Number(form.Capacity);
-      if (!Number.isInteger(n) || n < 1 || n > 500) return "Max students must be a whole number from 1 to 500 (or leave it empty).";
+      if (!Number.isInteger(n) || n < 1 || n > maxCapacity) {
+        return `Max students must be a whole number from 1 to ${maxCapacity} (or leave it empty for ${maxCapacity}).`;
+      }
     }
     return "";
   }
@@ -456,9 +466,9 @@ export default function FacultyCreateOpportunity() {
               name="Capacity"
               value={form.Capacity}
               onChange={handleChange}
-              helperText="Leave empty for no limit (1-500)"
-              error={form.Capacity !== "" && (!Number.isInteger(Number(form.Capacity)) || Number(form.Capacity) < 1 || Number(form.Capacity) > 500)}
-              slotProps={{ htmlInput: { min: 1, max: 500, step: 1 } }}
+              helperText={`1-${maxCapacity}; leave empty for ${maxCapacity}`}
+              error={form.Capacity !== "" && (!Number.isInteger(Number(form.Capacity)) || Number(form.Capacity) < 1 || Number(form.Capacity) > maxCapacity)}
+              slotProps={{ htmlInput: { min: 1, max: maxCapacity, step: 1 } }}
             />
           </Grid>
 

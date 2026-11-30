@@ -132,7 +132,7 @@ before(async () => {
     // Remember the approval switches so they can be restored, then switch them off
     // Approval switches and the hours requirement are changed by tests; restore them afterwards
     savedSettings = (await db.query(
-        `SELECT "Key", "Value" FROM app_settings WHERE "Key" LIKE 'require_approval_%' OR "Key" LIKE 'required_hours_%'`
+        `SELECT "Key", "Value" FROM app_settings WHERE "Key" LIKE 'require_approval_%' OR "Key" LIKE 'required_hours_%' OR "Key" = 'max_capacity'`
     )).rows;
     await db.query(`UPDATE app_settings SET "Value" = 'false' WHERE "Key" LIKE 'require_approval_%'`);
 
@@ -353,7 +353,7 @@ describe("Opportunity creation and review", () => {
     });
 
     test("rejects an out-of-range capacity", async () => {
-        for (const capacity of [0, 501, 2.5]) {
+        for (const capacity of [0, 151, 2.5]) {
             assert.equal((await api("POST", "/opportunity/create", { token: u.faculty1.token, body: opportunity({ capacity }) })).status, 400);
         }
     });
@@ -953,6 +953,50 @@ describe("Statistics dashboard", () => {
         assert.equal((await stats("fall-2001", u.faculty1.token)).status, 403);
         assert.equal((await stats("winter-2001")).status, 400);
         assert.equal((await api("GET", "/admin/statistics", { token: u.admin.token })).status, 200, "defaults to the current semester");
+    });
+});
+// =============================================================================
+// Most students per opportunity (admin-set, default 150)
+// =============================================================================
+describe("Student limit per opportunity", () => {
+    const capOf = async (id) => (await db.query('SELECT "Capacity" FROM opportunity WHERE "Opportunity_ID" = $1', [id])).rows[0].Capacity;
+    const setMax = (maxCapacity, token = u.admin.token) => api("PUT", "/admin/settings/max-capacity", { token, body: { maxCapacity } });
+
+    test("defaults to 150; 150 is allowed, 151 is not", async () => {
+        assert.equal((await api("GET", "/opportunity/limits", { token: u.faculty1.token })).body.maxCapacity, 150);
+        const ok = await api("POST", "/opportunity/create", { token: u.faculty1.token, body: opportunity({ capacity: 150 }) });
+        assert.equal(ok.status, 201, JSON.stringify(ok.body));
+        const over = await api("POST", "/opportunity/create", { token: u.faculty1.token, body: opportunity({ capacity: 151 }) });
+        assert.equal(over.status, 400);
+        assert.match(over.body.message, /1 to 150/);
+    });
+
+    test("leaving it empty stores the maximum (no unlimited events)", async () => {
+        const res = await api("POST", "/opportunity/create", { token: u.faculty1.token, body: opportunity({ capacity: "" }) });
+        assert.equal(res.status, 201);
+        assert.equal(await capOf(res.body.opportunityId), 150);
+    });
+
+    test("lowering the maximum: new events use it, existing events keep theirs", async () => {
+        const before = await api("POST", "/opportunity/create", { token: u.faculty1.token, body: opportunity({ capacity: 140 }) });
+        const res = await setMax(100);
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.ok(res.body.eventsAbove >= 1, "reports events that keep a higher limit");
+
+        assert.equal(await capOf(before.body.opportunityId), 140, "existing event keeps its capacity");
+        assert.equal((await api("POST", "/opportunity/create", { token: u.faculty1.token, body: opportunity({ capacity: 120 }) })).status, 400);
+        const empty = await api("POST", "/opportunity/create", { token: u.faculty1.token, body: opportunity() });
+        assert.equal(await capOf(empty.body.opportunityId), 100);
+        await setMax(150);
+    });
+
+    test("only admins change it, to a whole number from 1 to 500", async () => {
+        assert.equal((await setMax(120, u.faculty1.token)).status, 403);
+        assert.equal((await api("GET", "/opportunity/limits", { token: u.student1.token })).status, 403);
+        for (const bad of [0, 501, 2.5, "150", null]) {
+            assert.equal((await setMax(bad)).status, 400, `value ${JSON.stringify(bad)}`);
+        }
+        assert.deepEqual((await api("GET", "/admin/settings/max-capacity", { token: u.admin.token })).body, { maxCapacity: 150, ceiling: 500 });
     });
 });
 // =============================================================================

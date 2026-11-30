@@ -17,6 +17,7 @@ const {
     validateOpportunitySchedule,
 } = require("../utils/dates");
 const { validateOpportunityDetails, normalizeCapacity } = require("../utils/validation");
+const { getMaxCapacity } = require("../utils/settings");
 
 // -----------------------------------------------------------------------------
 // POST /api/opportunity/create  -  faculty creates an opportunity
@@ -32,8 +33,10 @@ exports.createOpportunity = async (req, res) => {
   const { title, type, description, date, startTime, endTime, location, capacity } = req.body;
 
   try {
-    // 1. Details: title, location, description, capacity (utils/validation.js)
-    const detailsError = validateOpportunityDetails({ title, type, location, description, capacity });
+    // 1. Details: title, location, description, capacity (utils/validation.js);
+    //    capacity is checked against the admin-set maximum
+    const maxCapacity = await getMaxCapacity();
+    const detailsError = validateOpportunityDetails({ title, type, location, description, capacity, maxCapacity });
     if (detailsError) {
       return res.status(400).json({ message: detailsError });
     }
@@ -80,7 +83,7 @@ exports.createOpportunity = async (req, res) => {
         durationHours(startTime, endTime),  // Duration is calculated, never taken from the user
         location.trim(),
         facultyName,                        // Person_In_Charge: full name from the users table
-        normalizeCapacity(capacity),        // Max students, or NULL for no limit
+        normalizeCapacity(capacity, maxCapacity), // Max students (empty -> the current maximum)
         type,                               // One of utils/opportunityTypes.js (checked above)
       ]
     );
@@ -133,7 +136,8 @@ exports.updateOpportunity = async (req, res) => {
       });
     }
 
-    const detailsError = validateOpportunityDetails({ title, type, location, description, capacity });
+    const maxCapacity = await getMaxCapacity();
+    const detailsError = validateOpportunityDetails({ title, type, location, description, capacity, maxCapacity });
     if (detailsError) {
       return res.status(400).json({ message: detailsError });
     }
@@ -160,7 +164,7 @@ exports.updateOpportunity = async (req, res) => {
         startTime,
         endTime,
         durationHours(startTime, endTime),
-        normalizeCapacity(capacity),
+        normalizeCapacity(capacity, maxCapacity),
         opportunityId,
         req.user.userId,
         opp.Approval_Status,
@@ -1009,5 +1013,18 @@ exports.undoApproval = async (req, res) => {
         return res.status(500).json({ message: "Server error while undoing the approval." });
     } finally {
         client.release();
+    }
+};
+
+// -----------------------------------------------------------------------------
+// GET /api/opportunity/limits  -  limits the Create / Edit form needs
+// (faculty and approvers): { maxCapacity }
+// -----------------------------------------------------------------------------
+exports.getFormLimits = async (req, res) => {
+    try {
+        return res.status(200).json({ maxCapacity: await getMaxCapacity() });
+    } catch (error) {
+        console.error("Form Limits Error:", error);
+        return res.status(500).json({ message: "Server error loading the form limits." });
     }
 };

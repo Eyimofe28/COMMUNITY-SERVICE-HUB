@@ -64,9 +64,10 @@ exports.validateDepartment = (value) => {
 // -----------------------------------------------------------------------------
 // title: 3-100 characters; type: one of utils/opportunityTypes.js; location:
 // required, 2-150; description: optional, up to 1000; capacity: optional whole
-// number 1-500 (empty = no limit).
+// number from 1 to maxCapacity (admin setting, default 150); empty = "up to the
+// maximum" (normalizeCapacity stores the maximum).
 // Returns an error message, or null when the details are valid.
-exports.validateOpportunityDetails = ({ title, type, location, description, capacity }) => {
+exports.validateOpportunityDetails = ({ title, type, location, description, capacity, maxCapacity = 150 }) => {
     if (typeof title !== "string" || title.trim().length < 3 || title.trim().length > 100) {
         return "Title must be 3-100 characters.";
     }
@@ -83,13 +84,13 @@ exports.validateOpportunityDetails = ({ title, type, location, description, capa
     }
     if (capacity !== undefined && capacity !== null && capacity !== "") {
         const n = Number(capacity);
-        if (!Number.isInteger(n) || n < 1 || n > 500) {
-            return "Max students must be a whole number from 1 to 500 (leave it empty for no limit).";
+        if (!Number.isInteger(n) || n < 1 || n > maxCapacity) {
+            return `Max students must be a whole number from 1 to ${maxCapacity} (leave it empty for the maximum).`;
         }
     }
     return null;
 };
 
-// Capacity as stored: a whole number, or null for "no limit"
-exports.normalizeCapacity = (capacity) =>
-    capacity === undefined || capacity === null || capacity === "" ? null : Number(capacity);
+// Capacity as stored: the number given, or the current maximum when left empty
+exports.normalizeCapacity = (capacity, maxCapacity) =>
+    capacity === undefined || capacity === null || capacity === "" ? maxCapacity : Number(capacity);
