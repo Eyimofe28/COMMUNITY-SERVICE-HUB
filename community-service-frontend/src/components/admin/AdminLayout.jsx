@@ -40,7 +40,7 @@ export const ADMIN_PAGES = [
 // The site's leaf, white, for the brand mark
 function Leaf() {
   return (
-    <Box component="svg" viewBox="0 0 24 24" aria-hidden="true" sx={{ width: 22, height: 22 }}>
+    <Box component="svg" viewBox="0 0 24 24" aria-hidden="true" sx={{ width: 26, height: 26 }}>
       <path d="M20.5 3.5C12 3.5 5 8 5 15.5c0 1.6.4 3 1 4.2L4 21.7l1.3 1.3 2-2c1.2.6 2.6 1 4.2 1 7 0 9.9-7.6 9-18.5z" fill="#0B3D2E" />
     </Box>
   );
@@ -113,14 +113,19 @@ export default function AdminLayout({ active, title, subtitle, actions, children
           boxSizing: "border-box",
         }}
       >
-        {/* Brand */}
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, mb: { md: 3 }, mr: { xs: 1, md: 0 }, px: { md: 1 } }}>
-          <Box sx={{ width: 36, height: 36, borderRadius: "10px", bgcolor: "#fff", display: "grid", placeItems: "center", flexShrink: 0 }}>
+        {/* Brand: leaf tile the height of the two-line name, centred beside it */}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: { md: 3.5 }, mr: { xs: 1, md: 0 }, px: { md: 0.5 } }}>
+          <Box sx={{ width: 46, height: 46, borderRadius: "12px", bgcolor: "#fff", display: "grid", placeItems: "center", flexShrink: 0 }}>
             <Leaf />
           </Box>
-          <Box sx={{ display: { xs: "none", md: "block" }, color: "#fff" }}>
-            <Typography sx={{ fontWeight: 800, lineHeight: 1.1 }}>Service Hub</Typography>
-            <Typography variant="caption" sx={{ opacity: 0.8 }}>
+          <Box sx={{ display: { xs: "none", md: "block" }, color: "#fff", minWidth: 0 }}>
+            {/* The line break is set here, so it never wraps somewhere awkward */}
+            <Typography sx={{ fontWeight: 800, fontSize: 17, lineHeight: 1.15 }}>
+              Community
+              <br />
+              Service Hub
+            </Typography>
+            <Typography variant="caption" sx={{ opacity: 0.8, display: "block", mt: 0.25 }}>
               Admin
             </Typography>
           </Box>

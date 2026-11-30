@@ -127,7 +127,7 @@ export default function OpportunitiesOverviewCard({ fill = false }) {
         Opportunities
       </Typography>
       <Typography variant="body2" sx={{ color: "#6B7280" }}>
-        Every opportunity in the system. You can approve or reject pending ones.
+        You can approve or reject pending opportunities <b>AND</b> cancel approved ones
       </Typography>
 
 

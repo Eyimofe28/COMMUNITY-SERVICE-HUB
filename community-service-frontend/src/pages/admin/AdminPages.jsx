@@ -21,7 +21,7 @@ export function AdminAccounts() {
 
 export function AdminUsers() {
   return (
-    <AdminLayout fill active="users" title="Users" subtitle="Approvers, transfer students and everyone with an account">
+    <AdminLayout fill active="users" title="User Management" subtitle="Everyone with an account - including transfer students">
       <UsersCard fill />
     </AdminLayout>
   );
@@ -29,7 +29,7 @@ export function AdminUsers() {
 
 export function AdminOpportunities() {
   return (
-    <AdminLayout fill active="opportunities" title="Opportunities" subtitle="Every opportunity: review pending ones, cancel approved ones">
+    <AdminLayout fill active="opportunities" title="Opportunities Directory" subtitle="Every opportunity in the system.">
       <OpportunitiesOverviewCard fill />
     </AdminLayout>
   );

@@ -9,10 +9,11 @@
 //   - per-opportunity table (sortable, searchable, CSV export)
 //   - student engagement: group figures only, groups under 5 shown as "<5"
 //   - needs attention: accounts, transfer requests and opportunities waiting
-//   - 95% ranges (confidence intervals) on rates and the median: a faint band
-//     behind meters, exact range in tooltips / Table views; the semester change
-//     is marked "significant" or "within normal variation" (grey, not
-//     green/red, when it isn't significant)
+//   - confidence on rates and the median as a plain label - High / Moderate /
+//     Low, from how wide the 95% range is - with an amber flag for Low; the
+//     semester change says "likely a real change" or "could be chance" (grey,
+//     not green/red, when it could be chance). Exact ranges are only in
+//     tooltips, Table views and the CSV export.
 // The semester filter scopes everything on the page; while new numbers load,
 // the page keeps the old ones at reduced opacity (no jump).
 // =============================================================================
@@ -36,6 +37,7 @@ import {
   AccordionDetails,
 } from "@mui/material";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
+import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
 import TrendingDownRoundedIcon from "@mui/icons-material/TrendingDownRounded";
 import FileDownloadRoundedIcon from "@mui/icons-material/FileDownloadRounded";
@@ -58,14 +60,77 @@ const card = { p: 3, borderRadius: "20px", boxShadow: "0 1px 2px rgba(11,61,46,0
 // "64.6 - 98.5%" from { low, high }
 const range = (ci, suffix = "%") => (ci ? `${fmt(ci.low)} - ${fmt(ci.high)}${suffix}` : null);
 
+// How sure a figure is, from the width of its 95% range:
+//   rates  - width in percentage points: <= 10 High, <= 25 Moderate, else Low
+//   hours  - width as a share of the value itself, same cut-offs (in %)
+const LEVELS = {
+  high: { label: "High confidence" },
+  moderate: { label: "Moderate confidence" },
+  low: { label: "Low confidence" },
+};
+function confidenceOf(ci, value, kind = "rate") {
+  if (!ci) return null;
+  const width = kind === "rate" ? ci.high - ci.low : ((ci.high - ci.low) / Math.max(Math.abs(value || 0), 1)) * 100;
+  return width <= 10 ? "high" : width <= 25 ? "moderate" : "low";
+}
+
+// The label: quiet text for High / Moderate, an amber flag for Low. The exact
+// range is in its tooltip (and in the Table views / CSV).
+function Confidence({ ci, value, kind = "rate", records, suffix = "%" }) {
+  const level = confidenceOf(ci, value, kind);
+  if (!level) return null;
+  const tip = `95% range ${range(ci, suffix)}${records ? ` (from ${records} records)` : ""}`;
+  return (
+    <Tooltip arrow title={tip}>
+      {level === "low" ? (
+        <Box
+          tabIndex={0}
+          component="span"
+          aria-label={`${LEVELS.low.label}. ${tip}`}
+          sx={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 0.5,
+            px: 1,
+            py: 0.25,
+            borderRadius: "999px",
+            bgcolor: "#FEF3C7",
+            color: "#92400E",
+            fontSize: 12,
+            fontWeight: 600,
+            whiteSpace: "nowrap",
+            outline: "none",
+            "&:focus-visible": { boxShadow: "0 0 0 2px #FDE68A" },
+          }}
+        >
+          <WarningAmberRoundedIcon sx={{ fontSize: 15 }} aria-hidden="true" />
+          {LEVELS.low.label}
+          {records ? ` · ${records} records` : ""}
+        </Box>
+      ) : (
+        <Typography
+          tabIndex={0}
+          component="span"
+          aria-label={`${LEVELS[level].label}. ${tip}`}
+          variant="caption"
+          sx={{ color: CHART.inkMuted, whiteSpace: "nowrap", outline: "none", "&:focus-visible": { textDecoration: "underline" } }}
+        >
+          {LEVELS[level].label}
+        </Typography>
+      )}
+    </Tooltip>
+  );
+}
+
 // ---------- Figure card (label, value, change vs previous semester) ----------
-// ci: 95% range of the value; change: { significant } for the rate change
-function StatTile({ label, value, suffix = "", previous, previousLabel, isRate, hint, ci, change }) {
+// ci: 95% range of the value (shown as a confidence label); records: how many
+// records it is based on; change: { significant } for the rate change
+function StatTile({ label, value, suffix = "", previous, previousLabel, isRate, hint, ci, records, change }) {
   const has = typeof value === "number" && typeof previous === "number";
   const delta = has ? Math.round((value - previous) * 10) / 10 : null;
   const up = delta > 0;
   const down = delta < 0;
-  // A change that is not significant is shown in grey, not as good/bad news
+  // A change that could be chance is shown in grey, not as good/bad news
   const notSignificant = change && !change.significant;
   const color = notSignificant ? CHART.inkMuted : up ? "#15803D" : down ? "#B91C1C" : CHART.inkMuted;
   const Icon = up ? TrendingUpRoundedIcon : down ? TrendingDownRoundedIcon : null;
@@ -78,9 +143,9 @@ function StatTile({ label, value, suffix = "", previous, previousLabel, isRate, 
         {value === null || value === undefined ? "-" : `${fmt(value)}${suffix}`}
       </Typography>
       {ci && (
-        <Typography variant="caption" sx={{ color: CHART.inkMuted, mt: -0.5 }}>
-          95% range {range(ci, suffix)}
-        </Typography>
+        <Box sx={{ mt: -0.25 }}>
+          <Confidence ci={ci} value={value} records={records} />
+        </Box>
       )}
       {previousLabel ? (
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, color }}>
@@ -89,7 +154,7 @@ function StatTile({ label, value, suffix = "", previous, previousLabel, isRate, 
             {delta === null
               ? `No data for ${previousLabel}`
               : `${delta > 0 ? "+" : ""}${fmt(delta)}${isRate ? " pts" : ""} vs ${previousLabel}${
-                  change ? (change.significant ? " · significant" : " · within normal variation") : ""
+                  change ? (change.significant ? " · likely a real change" : " · could be chance") : ""
                 }`}
           </Typography>
         </Box>
@@ -103,42 +168,13 @@ function StatTile({ label, value, suffix = "", previous, previousLabel, isRate, 
 }
 
 // ---------- Thin meter: rate or share (fill = accent, track = lighter step) ----------
-// ci (percent): a faint band from low to high behind the fill shows the 95% range
-function Meter({ value, max = 100, ci }) {
-  const clamp = (v) => Math.max(0, Math.min(100, v));
+function Meter({ value, max = 100 }) {
   return (
-    // Painted in order: track, then the range band, then the value fill
-    <Box sx={{ position: "relative", height: 12 }}>
-      <Box sx={{ position: "absolute", left: 0, right: 0, top: 3, height: 6, bgcolor: CHART.track, borderRadius: 3 }} />
-      {ci && (
-        <Box
-          aria-hidden="true"
-          sx={{
-            position: "absolute",
-            left: `${clamp(ci.low)}%`,
-            width: `${clamp(ci.high) - clamp(ci.low)}%`,
-            top: 0,
-            bottom: 0,
-            bgcolor: "rgba(23, 138, 92, 0.22)",
-            borderRadius: "3px",
-          }}
-        />
-      )}
-      <LinearProgress
-        variant="determinate"
-        value={clamp((value / max) * 100)}
-        sx={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          top: 3,
-          height: 6,
-          borderRadius: 3,
-          bgcolor: "transparent",
-          "& .MuiLinearProgress-bar": { bgcolor: CHART.accent, borderRadius: 3 },
-        }}
-      />
-    </Box>
+    <LinearProgress
+      variant="determinate"
+      value={Math.max(0, Math.min(100, (value / max) * 100))}
+      sx={{ height: 6, borderRadius: 3, bgcolor: CHART.track, "& .MuiLinearProgress-bar": { bgcolor: CHART.accent, borderRadius: 3 } }}
+    />
   );
 }
 
@@ -264,19 +300,19 @@ function OpportunityTable({ rows, periodKey }) {
                         {hasStarted(r.date, "00:00") ? "Not submitted" : "Upcoming"}
                       </Typography>
                     ) : (
-                      <Tooltip
-                        arrow
-                        title={`${fmt(r.attendanceRate)}% (${r.attendees} of ${r.recordedAttendance}); 95% range ${range(r.attendanceRateCI)}`}
-                      >
-                      <Box tabIndex={0} sx={{ display: "flex", alignItems: "center", gap: 1, outline: "none", "&:focus-visible": { boxShadow: `0 0 0 2px ${CHART.track}` } }}>
-                        <Box sx={{ flex: 1 }}>
-                          <Meter value={r.attendanceRate} ci={r.attendanceRateCI} />
+                      <Box>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                          <Box sx={{ flex: 1 }}>
+                            <Meter value={r.attendanceRate} />
+                          </Box>
+                          <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums", minWidth: 44, textAlign: "right" }}>
+                            {fmt(r.attendanceRate)}%
+                          </Typography>
                         </Box>
-                        <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums", minWidth: 44, textAlign: "right" }}>
-                          {fmt(r.attendanceRate)}%
-                        </Typography>
+                        <Box sx={{ textAlign: "right", mt: 0.25 }}>
+                          <Confidence ci={r.attendanceRateCI} records={r.recordedAttendance} />
+                        </Box>
                       </Box>
-                      </Tooltip>
                     )}
                   </Box>
                   <Box component="td" sx={{ textAlign: "right", px: 1, borderBottom: `1px solid ${CHART.grid}`, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
@@ -313,14 +349,11 @@ function MetMeter({ label, met, total, required, ci }) {
           {exact ? `${met} of ${total}` : total === 0 ? "No students" : `${met} of ${total}`}
         </Typography>
       </Box>
-      {exact ? (
-        <Tooltip arrow title={ci ? `${fmt((met / total) * 100)}% met; 95% range ${range(ci)}` : `${met} of ${total}`}>
-          <Box tabIndex={0} sx={{ outline: "none" }}>
-            <Meter value={(met / total) * 100} ci={ci} />
-          </Box>
-        </Tooltip>
-      ) : (
-        <Box sx={{ height: 6, borderRadius: 3, bgcolor: CHART.track }} />
+      {exact ? <Meter value={(met / total) * 100} /> : <Box sx={{ height: 6, borderRadius: 3, bgcolor: CHART.track }} />}
+      {exact && ci && (
+        <Box sx={{ textAlign: "right", mt: 0.25 }}>
+          <Confidence ci={ci} records={total} />
+        </Box>
       )}
     </Box>
   );
@@ -367,9 +400,7 @@ function EngagementCard({ engagement, periodLabelText }) {
               {value === null ? (e.activeStudents === "<5" ? "<5" : "-") : fmt(value)}
             </Typography>
             {label === "Median hours" && e.medianHoursCI && (
-              <Typography variant="caption" sx={{ color: CHART.inkMuted }}>
-                95%: {range(e.medianHoursCI, "")}
-              </Typography>
+              <Confidence ci={e.medianHoursCI} value={value} kind="hours" suffix=" h" />
             )}
           </Box>
         ))}
@@ -535,7 +566,7 @@ export default function AdminStatistics() {
               hint={`${t.recordedAttendance} attendance records`} />
             <StatTile label="Verified hours" value={t.verifiedHours} previous={prev?.totals.verifiedHours} previousLabel={prev?.label} />
             <StatTile label="Attendance rate" value={t.attendanceRate} suffix="%" isRate
-              ci={t.attendanceRateCI} change={prev?.rateChange}
+              ci={t.attendanceRateCI} records={t.recordedAttendance} change={prev?.rateChange}
               previous={prev?.totals.attendanceRate} previousLabel={prev?.label}
               hint={`${t.opportunitiesWithAttendance} of ${t.opportunities} opportunities submitted`} />
           </Box>
@@ -545,20 +576,23 @@ export default function AdminStatistics() {
           </Typography>
           <Accordion disableGutters elevation={0} sx={{ mb: 3, borderRadius: "14px !important", bgcolor: "#F3F8F6", "&:before": { display: "none" } }}>
             <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>What do the ranges mean?</Typography>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>How sure are these numbers?</Typography>
             </AccordionSummary>
             <AccordionDetails sx={{ pt: 0 }}>
               <Typography variant="body2" sx={{ color: CHART.inkSecondary }}>
-                Counts and hours are exact. Rates and the median are treated as estimates of how students tend to
-                take part, so they come with a 95% range: the values the evidence supports. A rate based on few
-                students has a wide range - 12 of 12 attended is 100%, but the range is about 76-100%. The faint band
-                behind each rate bar shows its range. A change since last semester is marked "significant" only when
-                its range does not include zero; otherwise it is "within normal variation".
+                Counts and hours are exact. Rates are different: they predict how reliably students show up, and a
+                rate from only a few students is shaky. If 12 of 12 attended, the rate is 100%, but with another 12
+                similar students it could easily have been 80%. So each rate says how sure it is: High confidence,
+                Moderate confidence, or Low confidence (flagged in amber) - judge Low ones by the people behind them,
+                not the percentage. A change since last semester says "likely a real change" only when it is too big
+                to be chance; otherwise "could be chance". Hover a label to see the exact range.
               </Typography>
               <Typography variant="caption" sx={{ color: CHART.inkMuted, display: "block", mt: 1 }}>
-                Methods: Wilson score interval for rates; bootstrap over students for the overall rate (the same
-                students attend many events) and the median; Newcombe's method for the change. Groups under 5 students
-                get no range.
+                Details: each label comes from a 95% confidence interval - High when it spans 10 points or less,
+                Moderate up to 25, Low above that (for hours, as a share of the value). Methods: Wilson score interval
+                for rates; bootstrap over students for the overall rate (the same students attend many events) and the
+                median; Newcombe's method for the change. Groups under 5 students get no label. Exact ranges are in
+                the Table views and the CSV export.
               </Typography>
             </AccordionDetails>
           </Accordion>
@@ -593,6 +627,7 @@ export default function AdminStatistics() {
                     { key: "attendees", label: "Attended", numeric: true },
                     { key: "hours", label: "Hours", numeric: true, render: (r) => fmt(r.hours) },
                     { key: "attendanceRate", label: "Rate", numeric: true, render: (r) => (r.attendanceRate === null ? "-" : `${fmt(r.attendanceRate)}%`) },
+                    { key: "confidence", label: "Confidence", render: (r) => (r.attendanceRateCI ? LEVELS[confidenceOf(r.attendanceRateCI)].label : "-") },
                     { key: "ci", label: "95% range", numeric: true, render: (r) => range(r.attendanceRateCI) ?? "-" },
                   ]}
                   rows={data.byType}
@@ -609,7 +644,9 @@ export default function AdminStatistics() {
                     label: typeLabel(r.type),
                     value: r.hours,
                     detail: `${r.attendees} attended${
-                      r.attendanceRate === null ? "" : `, ${fmt(r.attendanceRate)}% rate (95% range ${range(r.attendanceRateCI)})`
+                      r.attendanceRate === null
+                        ? ""
+                        : `, ${fmt(r.attendanceRate)}% rate - ${LEVELS[confidenceOf(r.attendanceRateCI)]?.label?.toLowerCase() ?? ""} (${range(r.attendanceRateCI)})`
                     }`,
                   }))}
                 />
