@@ -25,6 +25,7 @@ import { formatDate, formatTimeRange, formatHours } from "../../utils/dates";
 import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
 import LoadError from "../../components/LoadError";
 import { useFeedback } from "../../components/Feedback";
+import GraduationReminder from "../../components/GraduationReminder";
 import { typeLabel } from "../../utils/opportunityTypes";
 
 export default function StudentDashboard() {
@@ -202,6 +203,9 @@ export default function StudentDashboard() {
 
           <Avatar src={greetingsImg} alt="greetings" sx={{ ...BANNER_ART, bgcolor: "#D1FAE5" }} />
         </Paper>
+
+        {/* Expected graduation: reminder only when not set or passed (G2) */}
+        <GraduationReminder sx={{ mb: 2.5 }} />
 
         {/* Section title */}
         <Typography

@@ -35,6 +35,8 @@ export default function CompletedOpportunities() {
   // This student's requirement (admin-set; standard or confirmed transfer)
   const [requiredHours, setRequiredHours] = useState(REQUIRED_HOURS);
   const [transferStatus, setTransferStatus] = useState("none");
+  // Expected graduation and semesters left, for the planner (G2)
+  const [graduation, setGraduation] = useState(null);
   // 0 = Completed tab, 1 = Missed tab, 2 = Plan your hours (golden tab)
   const [tab, setTab] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -56,6 +58,7 @@ export default function CompletedOpportunities() {
         ]);
         setRequiredHours(Number(me.data.requiredHours) || REQUIRED_HOURS);
         setTransferStatus(me.data.transferStatus || "none");
+        setGraduation(me.data.graduation || null);
 
         // History: attended ones count toward hours, missed ones (Attended = false)
         // are listed separately. Not-yet-recorded ones stay on the Registered page.
@@ -217,7 +220,7 @@ export default function CompletedOpportunities() {
           </Box>
         ) : tab === 2 ? (
           /* ---------------- PLAN YOUR HOURS TAB (utils/serviceProgress.js) ---------------- */
-          <HoursPlanner completed={totalHours} upcoming={upcomingHours} required={requiredHours} />
+          <HoursPlanner completed={totalHours} upcoming={upcomingHours} required={requiredHours} graduation={graduation} />
         ) : tab === 0 ? (
           /* ---------------- COMPLETED TAB ---------------- */
           completed.length === 0 ? (

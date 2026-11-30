@@ -36,6 +36,8 @@ import { PANEL } from "../../components/app/pageStyles";
 import ChangePasswordCard from "../../components/ChangePasswordCard";
 import LoadError from "../../components/LoadError";
 import HelpFaq from "../../components/HelpFaq";
+import GradTermSelect from "../../components/GradTermSelect";
+import { useFeedback } from "../../components/Feedback";
 
 // How each role is described on the page
 const ROLE_LABELS = { student: "Student", faculty: "Faculty", approver: "Faculty (Approver)" };
@@ -55,6 +57,51 @@ const LIGHT_BG = "#F0F9F5";
 const BORDER = "#D1FAE5";
 const HOVER = "#E5F6ED";
 const GLOW = "0 0 25px 5px rgba(0, 255, 140, 1)";
+
+// Students: expected graduation, editable here (G2). Saving logs the change,
+// so the office sees it on the clearance list.
+function GraduationField({ graduation, onSaved }) {
+  const feedback = useFeedback();
+  const saved = graduation?.term ? { season: graduation.term.season, year: graduation.term.year } : null;
+  const [value, setValue] = useState(saved);
+  const [saving, setSaving] = useState(false);
+  const changed = (value?.season ?? null) !== (saved?.season ?? null) || (value?.year ?? null) !== (saved?.year ?? null);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const res = await api.put("/auth/grad-term", value || { season: null, year: null });
+      feedback.success(res.data.message);
+      onSaved();
+    } catch (err) {
+      feedback.error(getErrorMessage(err, "Failed to save your graduation term."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const left = graduation?.semestersLeft;
+  return (
+    <Box>
+      <Box sx={{ display: "flex", gap: 1.5, alignItems: "flex-start", flexWrap: "wrap" }}>
+        <GradTermSelect size="small" value={value} onChange={setValue} sx={{ flex: "1 1 200px" }} />
+        {changed && (
+          <Button variant="contained" onClick={save} disabled={saving}
+            sx={{ textTransform: "none", bgcolor: GREEN, borderRadius: "12px", "&:hover": { bgcolor: "#0d4d38" } }}>
+            {saving ? "Saving..." : "Save"}
+          </Button>
+        )}
+      </Box>
+      <Typography variant="caption" sx={{ color: graduation?.passed ? "#B45309" : "#6B7280", display: "block", mt: 0.75 }}>
+        {graduation?.passed
+          ? "This term has passed. Choose your new expected graduation."
+          : graduation?.term
+          ? `${left} semester${left === 1 ? "" : "s"} left, including this one (Spring and Fall). Used by your hours planner.`
+          : "Set it to plan your hours by semester."}
+      </Typography>
+    </Box>
+  );
+}
 
 // One label / value line in the Account card
 function Detail({ label, value }) {
@@ -179,6 +226,7 @@ export default function SettingsPage() {
         <Detail label="Email" value={account.email} />
         {account.department && <Detail label="Department" value={account.department} />}
         {account.memberSince && <Detail label="Member since" value={formatDate(campusDateOf(account.memberSince))} />}
+        {account.role === "student" && <GraduationField key={account.graduation?.term?.key || "none"} graduation={account.graduation} onSaved={loadAccount} />}
         {account.role === "student" && account.requiredHours && (
           <Detail
             label="Service hours requirement"

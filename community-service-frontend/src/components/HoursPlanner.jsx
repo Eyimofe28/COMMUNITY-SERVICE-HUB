@@ -8,7 +8,14 @@
 //
 // Props: completed (recorded hours), upcoming (hours of registered opportunities
 // whose attendance is not recorded yet), required (this student's requirement,
-// set by admins - standard or transfer).
+// set by admins - standard or transfer), graduation (from GET /auth/me, G2).
+//
+// Semesters left: with an expected graduation term set, it is worked out by the
+// server (Spring and Fall from this semester through graduation, or including
+// Summers when "I'll take summer classes" is on) and shown instead of the
+// dropdown. Without one - or if it has passed - the student picks it by hand.
+// At risk: if the hours needed per semester are above the office's limit
+// (admin-set), the planner says so - the same rule as the admin's list.
 // The inputs are remembered in this browser only (per student), so the plan is
 // still there next visit; nothing is sent to the server.
 // =============================================================================
@@ -29,6 +36,8 @@ import {
   Tooltip,
 } from "@mui/material";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
+import { Link as RouterLink } from "react-router-dom";
+import Link from "@mui/material/Link";
 
 import {
   planHours,
@@ -67,20 +76,31 @@ function Segment({ value, color, label, required }) {
   );
 }
 
-export default function HoursPlanner({ completed, upcoming = 0, required = REQUIRED_HOURS }) {
+export default function HoursPlanner({ completed, upcoming = 0, required = REQUIRED_HOURS, graduation = null }) {
   const saved = readSaved();
-  const [semesters, setSemesters] = useState(saved.semesters ?? 4);
+  const [manualSemesters, setManualSemesters] = useState(saved.semesters ?? 4);
   const [pace, setPace] = useState(saved.pace ?? "");
   const [includeUpcoming, setIncludeUpcoming] = useState(Boolean(saved.includeUpcoming));
+  const [includeSummer, setIncludeSummer] = useState(Boolean(saved.includeSummer));
 
   // Remember the inputs (per student, this browser only)
   useEffect(() => {
     try {
-      localStorage.setItem(storageKey(), JSON.stringify({ semesters, pace, includeUpcoming }));
+      localStorage.setItem(storageKey(), JSON.stringify({ semesters: manualSemesters, pace, includeUpcoming, includeSummer }));
     } catch {
       // Not saved; the planner still works
     }
-  }, [semesters, pace, includeUpcoming]);
+  }, [manualSemesters, pace, includeUpcoming, includeSummer]);
+
+  // Semesters left: from the graduation term when it is set and still ahead
+  const fromTerm = Boolean(graduation?.term && !graduation.passed && graduation.semestersLeft > 0);
+  const summersAdd = fromTerm && graduation.semestersLeftWithSummer > graduation.semestersLeft;
+  const semesters = fromTerm
+    ? includeSummer && summersAdd
+      ? graduation.semestersLeftWithSummer
+      : graduation.semestersLeft
+    : manualSemesters;
+  const atRiskLimit = graduation?.atRiskLimit;
 
   // The maths. Pace left empty -> plan with 0 so "needed per semester" still shows.
   const plan = planHours({
@@ -106,25 +126,63 @@ export default function HoursPlanner({ completed, upcoming = 0, required = REQUI
         Plan your remaining hours
       </Typography>
       <Typography variant="body2" sx={{ color: "#6B7280", mb: 2 }}>
-        Enter how many semesters you have left and how many hours you can do each semester.
+        {fromTerm
+          ? "Your semesters left come from your expected graduation. Enter how many hours you can do each semester."
+          : "Enter how many semesters you have left and how many hours you can do each semester."}
       </Typography>
+
+      {/* Expected graduation: passed -> ask to update; not set -> point to Settings */}
+      {graduation?.passed && (
+        <Alert severity="warning" sx={{ borderRadius: "14px", mb: 2 }}>
+          Your expected graduation ({graduation.term.label}) has passed.{" "}
+          <Link component={RouterLink} to="/settings#account" sx={{ fontWeight: 700, color: "inherit" }}>Update it in Settings</Link>, or
+          enter your semesters left below.
+        </Alert>
+      )}
 
       {/* INPUTS */}
       <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", alignItems: "flex-start" }}>
-        <TextField
-          select
-          label="Semesters left"
-          value={semesters}
-          onChange={(e) => setSemesters(Number(e.target.value))}
-          sx={{ width: 170 }}
-          helperText="Including this one"
-        >
-          {Array.from({ length: MAX_SEMESTERS }, (_, i) => i + 1).map((s) => (
-            <MenuItem key={s} value={s}>
-              {s}
-            </MenuItem>
-          ))}
-        </TextField>
+        {fromTerm ? (
+          <Box sx={{ border: "1px solid #FDE68A", bgcolor: "#fff", borderRadius: "12px", px: 2, py: 1.25, minWidth: 220 }}>
+            <Typography variant="caption" sx={{ color: "#6B7280" }}>
+              Graduating {graduation.term.label}
+            </Typography>
+            <Typography sx={{ fontWeight: 700 }}>
+              {semesters} semester{semesters === 1 ? "" : "s"} left
+            </Typography>
+            <Typography variant="caption" sx={{ color: "#6B7280" }}>
+              Including this one ·{" "}
+              <Link component={RouterLink} to="/settings#account" sx={{ color: PLAN_GOLD, fontWeight: 600 }}>Change</Link>
+            </Typography>
+          </Box>
+        ) : (
+          <TextField
+            select
+            label="Semesters left"
+            value={manualSemesters}
+            onChange={(e) => setManualSemesters(Number(e.target.value))}
+            sx={{ width: 170 }}
+            helperText={
+              graduation && !graduation.term ? (
+                <>
+                  Including this one.{" "}
+                  <Link component={RouterLink} to="/settings#account" sx={{ color: PLAN_GOLD, fontWeight: 600 }}>
+                    Set your graduation
+                  </Link>{" "}
+                  to fill this in.
+                </>
+              ) : (
+                "Including this one"
+              )
+            }
+          >
+            {Array.from({ length: MAX_SEMESTERS }, (_, i) => i + 1).map((s) => (
+              <MenuItem key={s} value={s}>
+                {s}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
 
         <TextField
           type="number"
@@ -152,6 +210,15 @@ export default function HoursPlanner({ completed, upcoming = 0, required = REQUI
               : "Count hours I'm registered for (none right now)"
           }
         />
+
+        {/* Summers count only if the student plans to take summer classes */}
+        {summersAdd && (
+          <FormControlLabel
+            sx={{ mt: 1 }}
+            control={<Switch checked={includeSummer} onChange={(e) => setIncludeSummer(e.target.checked)} />}
+            label="I'll take summer classes"
+          />
+        )}
       </Box>
 
       {/* RESULTS */}
@@ -168,6 +235,14 @@ export default function HoursPlanner({ completed, upcoming = 0, required = REQUI
                 You need <strong>{formatHours(plan.neededPerSemester)} per semester</strong> to finish your{" "}
                 <strong>{formatHours(plan.remaining)}</strong> left in {semesters} semester{semesters === 1 ? "" : "s"}.
               </Typography>
+
+              {/* At risk: the same rule the office uses (admin-set limit) */}
+              {atRiskLimit && plan.neededPerSemester > atRiskLimit && (
+                <Alert severity="error" sx={{ borderRadius: "14px", mb: 1.5 }}>
+                  That's more than {formatHours(atRiskLimit)} per semester, which the Community Service office considers hard to
+                  reach. {fromTerm ? "Plan extra opportunities early, and talk to the office about your graduation timeline." : "Plan extra opportunities early, or talk to the office."}
+                </Alert>
+              )}
 
               {paceEntered &&
                 (plan.onTrack ? (

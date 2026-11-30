@@ -65,6 +65,20 @@ function validateGradTerm(season, year, { bounds, admin = false, today = todayOn
     return null;
 }
 
+// The terms a student may pick, earliest first: [{ season, year, key, label }]
+function studentTermOptions(bounds, today = todayOnCampus()) {
+    const earliest = earliestTerm(bounds, today);
+    const lastYear = currentSemester(bounds, today).year + YEARS_AHEAD;
+    const options = [];
+    for (let year = earliest.year; year <= lastYear; year++) {
+        for (const season of SEASONS) {
+            if (year === earliest.year && season === "Spring" && earliest.season === "Fall") continue;
+            options.push(gradTerm(season, year));
+        }
+    }
+    return options;
+}
+
 // { left, passed }: semesters from the current one through the graduation term
 function semestersLeft(term, { bounds, includeSummer = false, today = todayOnCampus() } = {}) {
     if (!term) return { left: null, passed: false };
@@ -100,6 +114,7 @@ module.exports = {
     RECENT_MOVE_DAYS,
     gradTerm,
     earliestTerm,
+    studentTermOptions,
     validateGradTerm,
     semestersLeft,
     riskOf,

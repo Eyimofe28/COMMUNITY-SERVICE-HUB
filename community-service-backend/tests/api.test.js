@@ -1108,6 +1108,14 @@ describe("Graduation term", () => {
         g.student = await login("grad1");
     });
 
+    test("anyone can list the terms a student may pick (sign-up form)", async () => {
+        const res = await api("GET", "/auth/grad-terms");
+        assert.equal(res.status, 200);
+        assert.equal(res.body.options[0].season, g.earliest.season);
+        assert.equal(res.body.options[0].year, g.earliest.year);
+        assert.equal(res.body.options.at(-1).label, `Fall ${g.earliest.year + 6}`);
+    });
+
     test("sign-up saves the term and starts its history", async () => {
         const me = (await api("GET", "/auth/me", { token: g.student.token })).body;
         assert.equal(me.graduation.term.label, `${g.earliest.season} ${g.earliest.year}`);

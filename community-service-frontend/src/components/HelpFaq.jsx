@@ -76,10 +76,21 @@ const student = (req) => [
     q: "How do I plan the hours I have left?",
     a: (
       <P>
-        On Service Progress, open the "Plan your hours" tab: choose how many semesters you have left and it
-        shows the hours you need each semester (remaining hours divided by semesters, rounded up to the next
+        On Service Progress, open the "Plan your hours" tab. With your expected graduation set (Settings, Account)
+        it counts your semesters left for you; otherwise choose them yourself. It then shows the hours you need
+        each semester (remaining hours divided by semesters, rounded up to the next
         half hour). Enter the hours you can do per semester to see whether that pace is enough, and open
         "How this is calculated" to see the maths with your numbers.
+      </P>
+    ),
+  },
+  {
+    q: "What if my graduation date changes?",
+    a: (
+      <P>
+        Change your expected graduation in Settings (Account) whenever your plans change. Your hours plan updates
+        straight away, and the Community Service office sees the change when it checks graduation clearance. If
+        you move it earlier, check your plan: you may need more hours each semester.
       </P>
     ),
   },
