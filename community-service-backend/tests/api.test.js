@@ -868,7 +868,8 @@ describe("Statistics dashboard", () => {
         const res = await stats("fall-2001");
         assert.equal(res.status, 200, JSON.stringify(res.body));
         assert.equal(res.body.period.label, "Fall 2001");
-        assert.deepEqual(res.body.totals, {
+        const { attendanceRateCI, ...totals } = res.body.totals;
+        assert.deepEqual(totals, {
             opportunities: 2,
             opportunitiesWithAttendance: 2,
             cancelled: 1,
@@ -878,6 +879,9 @@ describe("Statistics dashboard", () => {
             verifiedHours: 12.5,     // 10.5 + 2
             attendanceRate: 87.5,    // pooled: 7 / 8
         });
+        // 6 students recorded (>= 5): bootstrap interval around the pooled rate
+        assert.ok(attendanceRateCI.low <= 87.5 && 87.5 <= attendanceRateCI.high, JSON.stringify(attendanceRateCI));
+        assert.ok(attendanceRateCI.low >= 0 && attendanceRateCI.high <= 100);
     });
 
     test("per-opportunity rows with their own rates", async () => {
@@ -888,6 +892,11 @@ describe("Statistics dashboard", () => {
             [a.registrations, a.recordedAttendance, a.attendees, a.hours, a.attendanceRate],
             [6, 6, 5, 10.5, 83.3]
         );
+        // Wilson for 5 of 6 and 2 of 2 (rounded to 1 decimal)
+        const { wilson } = require("../utils/confidence");
+        const asPct = (ci) => ({ low: Math.round(ci.low * 1000) / 10, high: Math.round(ci.high * 1000) / 10 });
+        assert.deepEqual(a.attendanceRateCI, asPct(wilson(5, 6)));
+        assert.deepEqual(b.attendanceRateCI, { low: asPct(wilson(2, 2)).low, high: 100 });
         assert.deepEqual(
             [b.registrations, b.recordedAttendance, b.attendees, b.hours, b.attendanceRate],
             [3, 2, 2, 2, 100]
@@ -909,6 +918,9 @@ describe("Statistics dashboard", () => {
         assert.equal(res.body.engagement.activeStudents, "<5");
         assert.equal(res.body.engagement.meanHoursPerActiveStudent, null);
         assert.equal(res.body.engagement.medianHoursPerActiveStudent, null);
+        // No intervals for groups under 5 (they would reveal the group's size)
+        assert.equal(res.body.engagement.medianHoursCI, null);
+        assert.equal(res.body.totals.attendanceRateCI, null);
         for (const v of Object.values(res.body.engagement.progress)) {
             assert.ok(v === "<5" || (Number.isInteger(v) && (v === 0 || v >= 5)), `progress value ${v}`);
         }
@@ -918,6 +930,12 @@ describe("Statistics dashboard", () => {
         const res = await stats("spring-2002");
         assert.equal(res.body.previous.key, "fall-2001");
         assert.equal(res.body.previous.totals.attendees, 7);
+        // Change in rate: 2/2 vs 7/8 -> +12.5 pts, Newcombe interval includes 0
+        const { newcombe } = require("../utils/confidence");
+        const expected = newcombe(2, 2, 7, 8);
+        assert.equal(res.body.previous.rateChange.points, 12.5);
+        assert.equal(res.body.previous.rateChange.low, Math.round(expected.low * 1000) / 10);
+        assert.equal(res.body.previous.rateChange.significant, false);
         const keys = res.body.periods.map((p) => p.key);
         assert.ok(keys.includes("fall-2001") && keys.includes("spring-2002"));
         assert.equal(keys[keys.length - 1], "all");

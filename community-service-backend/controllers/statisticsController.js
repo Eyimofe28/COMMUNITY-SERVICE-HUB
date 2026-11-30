@@ -12,6 +12,14 @@
 //                  SMALL_GROUP (5) is reported as "<5" and its average/median
 //                  are withheld, so no single student can be singled out
 //
+// Confidence (95%, utils/confidence.js) - only on figures read as a tendency;
+// totals are exact counts and get none:
+//   rates per opportunity / type, share who met the requirement -> Wilson
+//   pooled rate -> bootstrap resampling STUDENTS (they attend many events)
+//   median hours -> bootstrap
+//   change vs the previous semester -> Newcombe; "significant" if it excludes 0
+// Groups under 5 get no interval (it would reveal their size).
+//
 // Scope of a period: APPROVED opportunities dated inside it (semester by the
 // opportunity's date - utils/semesters.js). Cancelled ones are left out of
 // totals and rates and only counted. "Met the requirement" compares each
@@ -22,6 +30,7 @@
 const db = require("../config/db");
 const { parsePeriod, previousPeriod, currentPeriod, periodOf, sortPeriodsNewestFirst, ALL_TIME } = require("../utils/semesters");
 const { getRequiredHours } = require("../utils/settings");
+const { wilson, newcombe, bootstrap, median: medianOf, pooledRate } = require("../utils/confidence");
 
 const SMALL_GROUP = 5;
 
@@ -30,6 +39,9 @@ const protect = (n) => (n > 0 && n < SMALL_GROUP ? "<5" : n);
 
 const num = (v) => (v === null || v === undefined ? 0 : Number(v));
 const rate = (attended, recorded) => (recorded > 0 ? Math.round((attended / recorded) * 1000) / 10 : null);
+const round1 = (x) => Math.round(x * 10) / 10;
+// A 0..1 interval as percentages with one decimal, or null
+const pct = (ci) => (ci ? { low: round1(ci.low * 100), high: round1(ci.high * 100) } : null);
 
 // SQL condition + params for "opportunity dated inside the period"
 function periodFilter(period, alias, firstParam) {
@@ -65,6 +77,17 @@ async function totalsFor(period) {
         f.params
     );
     const t = rows[0];
+
+    // Per student: records and attended in the period (for the pooled-rate bootstrap)
+    const { rows: perStudent } = await db.query(
+        `SELECT COUNT(*)::int AS recorded, COUNT(*) FILTER (WHERE a."Attended")::int AS attended
+         FROM attendance a JOIN opportunity o ON o."Opportunity_ID" = a."Opportunity_ID"
+         WHERE o."Approval_Status" = 'Approved' AND ${f.sql}
+         GROUP BY a."Student_ID"`,
+        f.params
+    );
+    const pooledCI = perStudent.length >= SMALL_GROUP ? pct(bootstrap(perStudent, pooledRate)) : null;
+
     return {
         opportunities: t.opportunities,
         opportunitiesWithAttendance: t.withAttendance,
@@ -74,6 +97,7 @@ async function totalsFor(period) {
         attendees: t.attendees,
         verifiedHours: num(t.hours),
         attendanceRate: rate(t.attendees, t.recorded), // pooled, percent with 1 decimal
+        attendanceRateCI: pooledCI, // bootstrap over students; null under 5 students
     };
 }
 
@@ -105,6 +129,7 @@ async function opportunitiesFor(period) {
         hours: num(r.hours),
         // null = attendance not submitted yet (not 0%)
         attendanceRate: rate(r.attendees, r.recordedAttendance),
+        attendanceRateCI: pct(wilson(r.attendees, r.recordedAttendance)),
     }));
 }
 
@@ -130,6 +155,7 @@ async function byTypeFor(period) {
         attendees: r.attendees,
         hours: num(r.hours),
         attendanceRate: rate(r.attendees, r.recorded),
+        attendanceRateCI: pct(wilson(r.attendees, r.recorded)),
     }));
 }
 
@@ -195,6 +221,9 @@ async function engagementFor(period) {
     }
 
     const small = n > 0 && n < SMALL_GROUP;
+    const medianCI = n >= SMALL_GROUP ? bootstrap(hours, medianOf) : null;
+    // Share who met their requirement, only when both counts are shown exactly
+    const shareCI = (met, size) => (size >= SMALL_GROUP && (met === 0 || met >= SMALL_GROUP) ? pct(wilson(met, size)) : null);
     return {
         smallGroupThreshold: SMALL_GROUP,
         studentAccounts: protect(students.length),
@@ -202,6 +231,7 @@ async function engagementFor(period) {
         // Withheld for groups under 5: one student's average IS their hours
         meanHoursPerActiveStudent: small ? null : mean,
         medianHoursPerActiveStudent: small ? null : median,
+        medianHoursCI: medianCI ? { low: round1(medianCI.low), high: round1(medianCI.high) } : null,
         noAttendanceYet: protect(buckets.none), // all time
         progress: {
             // share of their OWN requirement, all time
@@ -216,6 +246,8 @@ async function engagementFor(period) {
             standardStudents: protect(groupSize.standard),
             transfer: protect(metBy.transfer),
             transferStudents: protect(groupSize.transfer),
+            standardShareCI: shareCI(metBy.standard, groupSize.standard),
+            transferShareCI: shareCI(metBy.transfer, groupSize.transfer),
         },
         requirements: req,
     };
@@ -253,9 +285,20 @@ exports.getStatistics = async (req, res) => {
             availablePeriods(),
         ]);
 
+        // Attendance-rate change vs the previous semester, in percentage points
+        const change = previousTotals
+            ? newcombe(totals.attendees, totals.recordedAttendance, previousTotals.attendees, previousTotals.recordedAttendance)
+            : null;
+        const rateChange = change && {
+            points: round1(change.diff * 100),
+            low: round1(change.low * 100),
+            high: round1(change.high * 100),
+            significant: change.significant,
+        };
+
         return res.status(200).json({
             period: { key: period.key, label: period.label, start: period.start, end: period.end },
-            previous: previous ? { key: previous.key, label: previous.label, totals: previousTotals } : null,
+            previous: previous ? { key: previous.key, label: previous.label, totals: previousTotals, rateChange } : null,
             periods,
             totals,
             opportunities,
