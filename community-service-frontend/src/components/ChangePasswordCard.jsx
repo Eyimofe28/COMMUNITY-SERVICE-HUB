@@ -13,7 +13,7 @@
 // =============================================================================
 
 import { useState } from "react";
-import { Paper, Typography, Button, Alert, Stack } from "@mui/material";
+import { Paper, Typography, Button, Alert, Stack, Box } from "@mui/material";
 
 import api, { getErrorMessage } from "../api/axios";
 import PasswordField from "./PasswordField";
@@ -23,7 +23,9 @@ import { replaceToken } from "../utils/auth";
 
 const EMPTY = { currentPassword: "", newPassword: "", confirmPassword: "" };
 
-export default function ChangePasswordCard({ title = "Change Password" }) {
+// wide: fields on the left, the password rules and the button on the right
+// (used full-width on the admin Settings page)
+export default function ChangePasswordCard({ title = "Change Password", wide = false }) {
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
   // Result of the last attempt: { type: "success" | "error", text }
@@ -60,7 +62,7 @@ export default function ChangePasswordCard({ title = "Change Password" }) {
   };
 
   return (
-    <Paper elevation={0} sx={{ p: 3, borderRadius: "20px" }}>
+    <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", ...(wide && { boxShadow: "0 1px 2px rgba(11,61,46,0.06)" }) }}>
       <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
         {title}
       </Typography>
@@ -71,6 +73,13 @@ export default function ChangePasswordCard({ title = "Change Password" }) {
         </Alert>
       )}
 
+      <Box
+        sx={
+          wide
+            ? { display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, columnGap: 4, rowGap: 2, alignItems: "start" }
+            : { display: "flex", flexDirection: "column", gap: 2 }
+        }
+      >
       <Stack spacing={2}>
         <PasswordField
           fullWidth
@@ -88,7 +97,7 @@ export default function ChangePasswordCard({ title = "Change Password" }) {
           value={form.newPassword}
           onChange={handleChange}
         />
-        <PasswordRequirements password={form.newPassword} />
+        {!wide && <PasswordRequirements password={form.newPassword} />}
         <PasswordField
           fullWidth
           label="Confirm New Password"
@@ -99,6 +108,19 @@ export default function ChangePasswordCard({ title = "Change Password" }) {
           error={mismatch}
           helperText={mismatch ? "Passwords do not match." : " "}
         />
+      </Stack>
+      <Stack spacing={2} sx={wide ? { bgcolor: "#F3F8F6", borderRadius: "14px", p: 2.5 } : undefined}>
+        {wide && (
+          <>
+            <Typography variant="body2" sx={{ fontWeight: 700 }}>
+              Your new password needs
+            </Typography>
+            <PasswordRequirements password={form.newPassword} />
+            <Typography variant="caption" sx={{ color: "#6B7280" }}>
+              Changing it signs you out on every other device.
+            </Typography>
+          </>
+        )}
         <Button
           variant="contained"
           disabled={saving || !form.currentPassword || !isPasswordValid(form.newPassword) || mismatch}
@@ -108,6 +130,7 @@ export default function ChangePasswordCard({ title = "Change Password" }) {
           {saving ? "Saving..." : "Change Password"}
         </Button>
       </Stack>
+      </Box>
     </Paper>
   );
 }

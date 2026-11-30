@@ -10,7 +10,8 @@
     "db:seed": "node community-service-backend/scripts/seed-demo.js",
     "db:migrate": "node community-service-backend/scripts/migrate.js",
     "db:status": "node community-service-backend/scripts/migrate.js --status",
-    "db:ping": "node community-service-backend/scripts/db-ping.js"
+    "db:ping": "node community-service-backend/scripts/db-ping.js",
+    "db:demo-stats": "node community-service-backend/scripts/seed-statistics-demo.js"
   },
   "keywords": [],
   "author": "",

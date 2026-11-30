@@ -22,7 +22,9 @@ import FacultyAttendance from "./pages/faculty/FacultyAttendance";
 import StudentDashboard from "./pages/student/studentDashboard";
 import FacultyDashboard from "./pages/faculty/FacultyDashboard";
 import ApproverDashboard from "./pages/approver/ApproverDashboard";
-import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminStatistics from "./pages/admin/AdminStatistics";
+import AdminSettings from "./pages/admin/AdminSettings";
+import { AdminAccounts, AdminUsers, AdminOpportunities } from "./pages/admin/AdminPages";
 import SettingsPage from "./pages/settings/SettingsPage";
 
 // Shorthand: a page only the given roles may open
@@ -65,7 +67,12 @@ function App() {
           <Route path="/settings" element={only(["student", "faculty", "approver"], <SettingsPage />)} />
 
           {/* Admin page */}
-          <Route path="/admin/dashboard" element={only(["admin"], <AdminDashboard />)} />
+          {/* Admin area: sidebar pages (components/admin/AdminLayout.jsx) */}
+          <Route path="/admin/dashboard" element={only(["admin"], <AdminStatistics />)} />
+          <Route path="/admin/accounts" element={only(["admin"], <AdminAccounts />)} />
+          <Route path="/admin/users" element={only(["admin"], <AdminUsers />)} />
+          <Route path="/admin/opportunities" element={only(["admin"], <AdminOpportunities />)} />
+          <Route path="/admin/settings" element={only(["admin"], <AdminSettings />)} />
 
           {/* Unknown address -> welcome page */}
           <Route path="*" element={<Navigate to="/welcome" replace />} />

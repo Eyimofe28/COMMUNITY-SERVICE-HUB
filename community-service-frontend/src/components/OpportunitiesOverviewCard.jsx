@@ -56,7 +56,8 @@ const STATUS_STYLE = {
 
 const fullName = (first, last) => [first, last].filter(Boolean).join(" ");
 
-export default function OpportunitiesOverviewCard() {
+// fill: stretch to the space the admin page gives it; only the list scrolls
+export default function OpportunitiesOverviewCard({ fill = false }) {
   const [opportunities, setOpportunities] = useState([]);
   const [loading, setLoading] = useState(true);
   // Index into TABS
@@ -121,12 +122,12 @@ export default function OpportunitiesOverviewCard() {
   const countFor = (s) => opportunities.filter((o) => !s || o.Approval_Status === s).length;
 
   return (
-    <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", mb: 3 }}>
+    <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", mb: fill ? 0 : 3, boxShadow: "0 1px 2px rgba(11,61,46,0.06)", ...(fill && { flex: { md: 1 }, minHeight: { md: 0 }, display: "flex", flexDirection: "column" }) }}>
       <Typography variant="h6" sx={{ fontWeight: 700 }}>
         Opportunities
       </Typography>
       <Typography variant="body2" sx={{ color: "#6B7280" }}>
-        Every opportunity in the system. You can approve or reject pending ones.
+        You can approve or reject pending opportunities <b>AND</b> cancel approved ones
       </Typography>
 
 
@@ -147,7 +148,11 @@ export default function OpportunitiesOverviewCard() {
           No opportunities here.
         </Typography>
       ) : (
-        <Stack divider={<Divider />} spacing={2} sx={{ mt: 2, maxHeight: 520, overflowY: "auto", pr: 1 }}>
+        <Stack
+          divider={<Divider />}
+          spacing={2}
+          sx={{ mt: 2, overflowY: "auto", overflowX: "hidden", pr: 2, ...(fill ? { flex: { md: 1 }, minHeight: { md: 0 } } : { maxHeight: 520 }) }}
+        >
           {visible.map((o) => {
             const started = hasStarted(o.Date, o.Start_Time);
             const approverName = fullName(o.Approver_First_Name, o.Approver_Last_Name);
