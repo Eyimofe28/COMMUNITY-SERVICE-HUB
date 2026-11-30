@@ -1,3 +1,9 @@
+/* Padding and borders count inside an element's width (R3). Without this, a
+   box that is width 100% plus padding is wider than the screen on phones. */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',

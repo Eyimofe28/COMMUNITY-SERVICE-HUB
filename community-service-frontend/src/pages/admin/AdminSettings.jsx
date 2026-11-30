@@ -132,7 +132,7 @@ export default function AdminSettings() {
       subtitle="Office contact, hours requirement, student limit, semester dates and admin access"
     >
       {/* Row 1: office contact | service hours requirement (009) | student limit (010) */}
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr", lg: "repeat(3, 1fr)" }, gap: 3, mb: 3, alignItems: "stretch", "& > .MuiPaper-root": { mb: 0, boxShadow: "0 1px 2px rgba(11,61,46,0.06)" } }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" }, gap: 3, mb: 3, alignItems: "stretch", "& > .MuiPaper-root": { mb: 0, boxShadow: "0 1px 2px rgba(11,61,46,0.06)" } }}>
         <OfficeContactCard />
         <RequiredHoursCard />
         <MaxCapacityCard />
@@ -142,7 +142,7 @@ export default function AdminSettings() {
       <SemesterDatesCard />
 
       {/* Row 2: current admins + handoff steps | add an admin */}
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 3, mb: 3, alignItems: "start" }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" }, gap: 3, mb: 3, alignItems: "start" }}>
         <Stack spacing={3}>
           <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", boxShadow: "0 1px 2px rgba(11,61,46,0.06)" }}>
             <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>

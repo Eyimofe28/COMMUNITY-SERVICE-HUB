@@ -84,7 +84,8 @@ export default function AuthCard({ side, children, onBack, minHeight = 520 }) {
         sx={{
           position: "relative",
           zIndex: 1,
-          width: { xs: "100%", lg: "34%" },
+          // 34% plus its 32px side padding (desktop widths include the padding, so the layout matches the original design under border-box)
+          width: { xs: "100%", lg: "calc(34% + 64px)" },
           display: "flex",
           flexDirection: "column",
           justifyContent: "center",
@@ -115,7 +116,8 @@ export default function AuthCard({ side, children, onBack, minHeight = 520 }) {
         sx={{
           position: "relative",
           zIndex: 1,
-          width: { xs: "100%", lg: "50%" },
+          // 50% plus its 48px side padding (desktop widths include the padding, so the layout matches the original design under border-box)
+          width: { xs: "100%", lg: "calc(50% + 96px)" },
           ml: { lg: "auto" },
           bgcolor: { xs: "#fff", lg: "transparent" },
           display: "flex",

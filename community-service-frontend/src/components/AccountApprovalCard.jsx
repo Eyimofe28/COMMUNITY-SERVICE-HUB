@@ -35,6 +35,7 @@ import api, { getErrorMessage } from "../api/axios";
 import { formatDate, campusDateOf } from "../utils/dates";
 import LoadError from "./LoadError";
 import { useFeedback } from "./Feedback";
+import { SCROLLABLE_TABS } from "./app/pageStyles";
 
 // The two roles that can be switched, with their labels
 const ROLES = [
@@ -179,7 +180,7 @@ export default function AccountApprovalCard({ fill = false }) {
 
           {/* ---- 2. Pending / Declined accounts ---- */}
           <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
-            <Tabs value={tab} onChange={(e, v) => setTab(v)}>
+            <Tabs value={tab} onChange={(e, v) => setTab(v)} {...SCROLLABLE_TABS}>
               <Tab label={`Pending (${pending.length})`} sx={{ fontWeight: 600, color: "brown" }} />
               <Tab label={`Declined (${declined.length})`} sx={{ fontWeight: 600, color: "red" }} />
             </Tabs>

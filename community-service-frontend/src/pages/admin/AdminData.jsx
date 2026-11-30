@@ -93,7 +93,7 @@ export default function AdminData() {
 
   return (
     <AdminLayout fill active="data" title="Data" subtitle="Read-only view of the database tables">
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "240px 1fr" }, gap: 3, flex: { md: 1 }, minHeight: { md: 0 } }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "240px minmax(0, 1fr)" }, gap: 3, flex: { md: 1 }, minHeight: { md: 0 } }}>
         {/* Table picker */}
         <Paper elevation={0} sx={{ ...card, p: 2, overflowY: "auto" }}>
           <Typography variant="body2" sx={{ fontWeight: 700, px: 1, mb: 1 }}>
