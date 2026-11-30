@@ -11,7 +11,9 @@
     "db:migrate": "node community-service-backend/scripts/migrate.js",
     "db:status": "node community-service-backend/scripts/migrate.js --status",
     "db:ping": "node community-service-backend/scripts/db-ping.js",
-    "db:demo-stats": "node community-service-backend/scripts/seed-statistics-demo.js"
+    "db:demo-stats": "node community-service-backend/scripts/seed-statistics-demo.js",
+    "screenshots": "node tools/screenshots/shoot.js",
+    "screenshots:compare": "node tools/screenshots/compare.js"
   },
   "keywords": [],
   "author": "",
