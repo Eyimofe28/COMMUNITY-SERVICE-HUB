@@ -24,6 +24,9 @@ const opportunityController = require("../controllers/opportunityController");
 // isRegularFaculty: faculty only, and NOT approvers (approvers review, they don't create).
 router.post("/create", auth, isRegularFaculty, opportunityController.createOpportunity);
 
+// Limits for the Create / Edit form (e.g. the most students an event can take)
+router.get("/limits", auth, isFacultyOrApprover, opportunityController.getFormLimits);
+
 // Faculty manage their OWN opportunities (approvers too, for ones they created):
 // edit a Pending one / edit + resubmit a Rejected one (F1, F2)
 router.put("/:id", auth, isFacultyOrApprover, opportunityController.updateOpportunity);

@@ -179,7 +179,7 @@ const FACULTY_ONLY = [
             `The date can be from tomorrow up to ${MAX_DAYS_AHEAD} days ahead.`,
             "Times run between 6:00 AM and 10:00 PM, in 30-minute steps.",
             "An opportunity lasts from 30 minutes to 12 hours; the length in hours is calculated for you.",
-            "A capacity (maximum number of students) is optional.",
+            "Max students is optional: leave it empty to allow up to the limit set by the Community Service office (150 unless they change it).",
           ]}
         />
         <P>New opportunities are Pending until an approver or administrator reviews them; students only see approved ones.</P>

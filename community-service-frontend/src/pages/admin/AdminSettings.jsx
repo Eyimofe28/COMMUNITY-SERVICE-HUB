@@ -36,6 +36,8 @@ import ChangePasswordCard from "../../components/ChangePasswordCard";
 import AdminLayout from "../../components/admin/AdminLayout";
 import OfficeContactCard from "../../components/OfficeContactCard";
 import RequiredHoursCard from "../../components/RequiredHoursCard";
+import MaxCapacityCard from "../../components/MaxCapacityCard";
+import SemesterDatesCard from "../../components/SemesterDatesCard";
 import PasswordField from "../../components/PasswordField";
 
 const emptyAdminForm = { firstName: "", lastName: "", email: "", password: "" };
@@ -127,13 +129,17 @@ export default function AdminSettings() {
     <AdminLayout
       active="settings"
       title="Settings"
-      subtitle="Office contact, hours requirement and admin access"
+      subtitle="Office contact, hours requirement, student limit, semester dates and admin access"
     >
-      {/* Row 1: office contact | service hours requirement (migration 009) */}
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 3, mb: 3, alignItems: "stretch", "& > .MuiPaper-root": { mb: 0, boxShadow: "0 1px 2px rgba(11,61,46,0.06)" } }}>
+      {/* Row 1: office contact | service hours requirement (009) | student limit (010) */}
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr", lg: "repeat(3, 1fr)" }, gap: 3, mb: 3, alignItems: "stretch", "& > .MuiPaper-root": { mb: 0, boxShadow: "0 1px 2px rgba(11,61,46,0.06)" } }}>
         <OfficeContactCard />
         <RequiredHoursCard />
+        <MaxCapacityCard />
       </Box>
+
+      {/* Semester months for the Dashboard (migration 011), full width */}
+      <SemesterDatesCard />
 
       {/* Row 2: current admins + handoff steps | add an admin */}
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 3, mb: 3, alignItems: "start" }}>

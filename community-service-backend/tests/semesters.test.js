@@ -37,3 +37,25 @@ test("sorts semesters newest first", () => {
     const keys = sortPeriodsNewestFirst(["spring-2026", "fall-2025", "fall-2026", "summer-2026"].map(parsePeriod)).map((p) => p.key);
     assert.deepEqual(keys, ["fall-2026", "summer-2026", "spring-2026", "fall-2025"]);
 });
+
+test("admin-set months: the year splits at the chosen boundaries with no gaps", () => {
+    const { buildTerms, isValidBounds } = require("../utils/semesters");
+    // Spring Jan-Apr, Summer May-Jul, Fall Aug-Dec
+    const terms = buildTerms({ springEndMonth: 4, summerEndMonth: 7 });
+    assert.equal(periodOf("2026-04-30", terms).key, "spring-2026");
+    assert.equal(periodOf("2026-05-01", terms).key, "summer-2026");
+    assert.equal(parsePeriod("spring-2026", terms).end, "2026-04-30");
+    assert.equal(parsePeriod("summer-2026", terms).start, "2026-05-01");
+    // Every month belongs to exactly one term
+    for (let m = 1; m <= 12; m++) {
+        assert.equal(terms.filter((t) => m >= t.startMonth && m <= t.endMonth).length, 1, `month ${m}`);
+    }
+    // Spring ending in February: the 29th only in leap years
+    const feb = buildTerms({ springEndMonth: 2, summerEndMonth: 7 });
+    assert.equal(parsePeriod("spring-2027", feb).end, "2027-02-28");
+    assert.equal(parsePeriod("spring-2028", feb).end, "2028-02-29");
+    // Each term needs at least one month
+    for (const bad of [{ springEndMonth: 7, summerEndMonth: 7 }, { springEndMonth: 0, summerEndMonth: 5 }, { springEndMonth: 5, summerEndMonth: 12 }, { springEndMonth: "5", summerEndMonth: 7 }]) {
+        assert.equal(isValidBounds(bad), false, JSON.stringify(bad));
+    }
+});
