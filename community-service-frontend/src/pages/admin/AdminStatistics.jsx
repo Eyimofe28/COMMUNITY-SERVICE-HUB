@@ -9,6 +9,10 @@
 //   - per-opportunity table (sortable, searchable, CSV export)
 //   - student engagement: group figures only, groups under 5 shown as "<5"
 //   - needs attention: accounts, transfer requests and opportunities waiting
+//   - 95% ranges (confidence intervals) on rates and the median: a faint band
+//     behind meters, exact range in tooltips / Table views; the semester change
+//     is marked "significant" or "within normal variation" (grey, not
+//     green/red, when it isn't significant)
 // The semester filter scopes everything on the page; while new numbers load,
 // the page keeps the old ones at reduced opacity (no jump).
 // =============================================================================
@@ -26,7 +30,12 @@ import {
   TableSortLabel,
   CircularProgress,
   ButtonBase,
+  Tooltip,
+  Accordion,
+  AccordionSummary,
+  AccordionDetails,
 } from "@mui/material";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
 import TrendingDownRoundedIcon from "@mui/icons-material/TrendingDownRounded";
 import FileDownloadRoundedIcon from "@mui/icons-material/FileDownloadRounded";
@@ -46,13 +55,19 @@ import { getSession } from "../../utils/auth";
 
 const card = { p: 3, borderRadius: "20px", boxShadow: "0 1px 2px rgba(11,61,46,0.06)" };
 
+// "64.6 - 98.5%" from { low, high }
+const range = (ci, suffix = "%") => (ci ? `${fmt(ci.low)} - ${fmt(ci.high)}${suffix}` : null);
+
 // ---------- Figure card (label, value, change vs previous semester) ----------
-function StatTile({ label, value, suffix = "", previous, previousLabel, isRate, hint }) {
+// ci: 95% range of the value; change: { significant } for the rate change
+function StatTile({ label, value, suffix = "", previous, previousLabel, isRate, hint, ci, change }) {
   const has = typeof value === "number" && typeof previous === "number";
   const delta = has ? Math.round((value - previous) * 10) / 10 : null;
   const up = delta > 0;
   const down = delta < 0;
-  const color = up ? "#15803D" : down ? "#B91C1C" : CHART.inkMuted;
+  // A change that is not significant is shown in grey, not as good/bad news
+  const notSignificant = change && !change.significant;
+  const color = notSignificant ? CHART.inkMuted : up ? "#15803D" : down ? "#B91C1C" : CHART.inkMuted;
   const Icon = up ? TrendingUpRoundedIcon : down ? TrendingDownRoundedIcon : null;
   return (
     <Paper elevation={0} sx={{ ...card, display: "flex", flexDirection: "column", gap: 0.5 }}>
@@ -62,13 +77,20 @@ function StatTile({ label, value, suffix = "", previous, previousLabel, isRate, 
       <Typography sx={{ fontSize: 32, fontWeight: 800, color: CHART.ink, lineHeight: 1.15 }}>
         {value === null || value === undefined ? "-" : `${fmt(value)}${suffix}`}
       </Typography>
+      {ci && (
+        <Typography variant="caption" sx={{ color: CHART.inkMuted, mt: -0.5 }}>
+          95% range {range(ci, suffix)}
+        </Typography>
+      )}
       {previousLabel ? (
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, color }}>
           {Icon && <Icon sx={{ fontSize: 18 }} aria-hidden="true" />}
           <Typography variant="caption" sx={{ color, fontWeight: 600 }}>
             {delta === null
               ? `No data for ${previousLabel}`
-              : `${delta > 0 ? "+" : ""}${fmt(delta)}${isRate ? " pts" : ""} vs ${previousLabel}`}
+              : `${delta > 0 ? "+" : ""}${fmt(delta)}${isRate ? " pts" : ""} vs ${previousLabel}${
+                  change ? (change.significant ? " · significant" : " · within normal variation") : ""
+                }`}
           </Typography>
         </Box>
       ) : (
@@ -81,26 +103,56 @@ function StatTile({ label, value, suffix = "", previous, previousLabel, isRate, 
 }
 
 // ---------- Thin meter: rate or share (fill = accent, track = lighter step) ----------
-function Meter({ value, max = 100 }) {
+// ci (percent): a faint band from low to high behind the fill shows the 95% range
+function Meter({ value, max = 100, ci }) {
+  const clamp = (v) => Math.max(0, Math.min(100, v));
   return (
-    <LinearProgress
-      variant="determinate"
-      value={Math.max(0, Math.min(100, (value / max) * 100))}
-      sx={{ height: 6, borderRadius: 3, bgcolor: CHART.track, "& .MuiLinearProgress-bar": { bgcolor: CHART.accent, borderRadius: 3 } }}
-    />
+    // Painted in order: track, then the range band, then the value fill
+    <Box sx={{ position: "relative", height: 12 }}>
+      <Box sx={{ position: "absolute", left: 0, right: 0, top: 3, height: 6, bgcolor: CHART.track, borderRadius: 3 }} />
+      {ci && (
+        <Box
+          aria-hidden="true"
+          sx={{
+            position: "absolute",
+            left: `${clamp(ci.low)}%`,
+            width: `${clamp(ci.high) - clamp(ci.low)}%`,
+            top: 0,
+            bottom: 0,
+            bgcolor: "rgba(23, 138, 92, 0.22)",
+            borderRadius: "3px",
+          }}
+        />
+      )}
+      <LinearProgress
+        variant="determinate"
+        value={clamp((value / max) * 100)}
+        sx={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          top: 3,
+          height: 6,
+          borderRadius: 3,
+          bgcolor: "transparent",
+          "& .MuiLinearProgress-bar": { bgcolor: CHART.accent, borderRadius: 3 },
+        }}
+      />
+    </Box>
   );
 }
 
 // ---------- CSV export of the per-opportunity table ----------
 function downloadCsv(rows, periodName) {
-  const header = ["Opportunity", "Type", "Date", "Person in charge", "Registrations", "Recorded attendance", "Attended", "Attendance rate (%)", "Verified hours"];
+  const header = ["Opportunity", "Type", "Date", "Person in charge", "Registrations", "Recorded attendance", "Attended",
+    "Attendance rate (%)", "95% range low (%)", "95% range high (%)", "Verified hours"];
   const quote = (v) => {
     const s = v === null || v === undefined ? "" : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const lines = [
     header,
-    ...rows.map((r) => [r.title, typeLabel(r.type), r.date, r.personInCharge, r.registrations, r.recordedAttendance, r.attendees, r.attendanceRate ?? "", r.hours]),
+    ...rows.map((r) => [r.title, typeLabel(r.type), r.date, r.personInCharge, r.registrations, r.recordedAttendance, r.attendees, r.attendanceRate ?? "", r.attendanceRateCI?.low ?? "", r.attendanceRateCI?.high ?? "", r.hours]),
   ].map((cols) => cols.map(quote).join(","));
   const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -212,14 +264,19 @@ function OpportunityTable({ rows, periodKey }) {
                         {hasStarted(r.date, "00:00") ? "Not submitted" : "Upcoming"}
                       </Typography>
                     ) : (
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                      <Tooltip
+                        arrow
+                        title={`${fmt(r.attendanceRate)}% (${r.attendees} of ${r.recordedAttendance}); 95% range ${range(r.attendanceRateCI)}`}
+                      >
+                      <Box tabIndex={0} sx={{ display: "flex", alignItems: "center", gap: 1, outline: "none", "&:focus-visible": { boxShadow: `0 0 0 2px ${CHART.track}` } }}>
                         <Box sx={{ flex: 1 }}>
-                          <Meter value={r.attendanceRate} />
+                          <Meter value={r.attendanceRate} ci={r.attendanceRateCI} />
                         </Box>
                         <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums", minWidth: 44, textAlign: "right" }}>
                           {fmt(r.attendanceRate)}%
                         </Typography>
                       </Box>
+                      </Tooltip>
                     )}
                   </Box>
                   <Box component="td" sx={{ textAlign: "right", px: 1, borderBottom: `1px solid ${CHART.grid}`, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
@@ -244,7 +301,7 @@ const PROGRESS_ROWS = [
   { key: "met", label: "Met requirement" },
 ];
 
-function MetMeter({ label, met, total, required }) {
+function MetMeter({ label, met, total, required, ci }) {
   const exact = typeof met === "number" && typeof total === "number" && total > 0;
   return (
     <Box sx={{ mb: 1.5 }}>
@@ -256,7 +313,15 @@ function MetMeter({ label, met, total, required }) {
           {exact ? `${met} of ${total}` : total === 0 ? "No students" : `${met} of ${total}`}
         </Typography>
       </Box>
-      {exact ? <Meter value={met} max={total} /> : <Box sx={{ height: 6, borderRadius: 3, bgcolor: CHART.track }} />}
+      {exact ? (
+        <Tooltip arrow title={ci ? `${fmt((met / total) * 100)}% met; 95% range ${range(ci)}` : `${met} of ${total}`}>
+          <Box tabIndex={0} sx={{ outline: "none" }}>
+            <Meter value={(met / total) * 100} ci={ci} />
+          </Box>
+        </Tooltip>
+      ) : (
+        <Box sx={{ height: 6, borderRadius: 3, bgcolor: CHART.track }} />
+      )}
     </Box>
   );
 }
@@ -277,9 +342,12 @@ function EngagementCard({ engagement, periodLabelText }) {
             { label: `Active students (${periodLabelText})`, value: fmt(e.activeStudents) },
             { label: "Average hours per active student", value: e.meanHoursPerActiveStudent ?? "Hidden (<5)" },
             { label: "Median hours per active student", value: e.medianHoursPerActiveStudent ?? "Hidden (<5)" },
+            { label: "Median hours, 95% range", value: range(e.medianHoursCI, "") ?? "-" },
             ...PROGRESS_ROWS.map((r) => ({ label: `Progress: ${r.label}`, value: fmt(e.progress[r.key]) })),
             { label: "Standard students met requirement", value: `${fmt(e.metRequirement.standard)} of ${fmt(e.metRequirement.standardStudents)}` },
+            { label: "Standard share, 95% range", value: range(e.metRequirement.standardShareCI) ?? "-" },
             { label: "Transfer students met requirement", value: `${fmt(e.metRequirement.transfer)} of ${fmt(e.metRequirement.transferStudents)}` },
+            { label: "Transfer share, 95% range", value: range(e.metRequirement.transferShareCI) ?? "-" },
           ]}
         />
       }
@@ -298,6 +366,11 @@ function EngagementCard({ engagement, periodLabelText }) {
             <Typography sx={{ fontSize: 22, fontWeight: 800 }}>
               {value === null ? (e.activeStudents === "<5" ? "<5" : "-") : fmt(value)}
             </Typography>
+            {label === "Median hours" && e.medianHoursCI && (
+              <Typography variant="caption" sx={{ color: CHART.inkMuted }}>
+                95%: {range(e.medianHoursCI, "")}
+              </Typography>
+            )}
           </Box>
         ))}
       </Box>
@@ -310,8 +383,10 @@ function EngagementCard({ engagement, periodLabelText }) {
       <Typography variant="body2" sx={{ fontWeight: 700, mt: 2.5, mb: 1 }}>
         Met their requirement
       </Typography>
-      <MetMeter label="Standard students" met={e.metRequirement.standard} total={e.metRequirement.standardStudents} required={e.requirements.standard} />
-      <MetMeter label="Transfer students" met={e.metRequirement.transfer} total={e.metRequirement.transferStudents} required={e.requirements.transfer} />
+      <MetMeter label="Standard students" met={e.metRequirement.standard} total={e.metRequirement.standardStudents}
+        required={e.requirements.standard} ci={e.metRequirement.standardShareCI} />
+      <MetMeter label="Transfer students" met={e.metRequirement.transfer} total={e.metRequirement.transferStudents}
+        required={e.requirements.transfer} ci={e.metRequirement.transferShareCI} />
     </ChartCard>
   );
 }
@@ -460,6 +535,7 @@ export default function AdminStatistics() {
               hint={`${t.recordedAttendance} attendance records`} />
             <StatTile label="Verified hours" value={t.verifiedHours} previous={prev?.totals.verifiedHours} previousLabel={prev?.label} />
             <StatTile label="Attendance rate" value={t.attendanceRate} suffix="%" isRate
+              ci={t.attendanceRateCI} change={prev?.rateChange}
               previous={prev?.totals.attendanceRate} previousLabel={prev?.label}
               hint={`${t.opportunitiesWithAttendance} of ${t.opportunities} opportunities submitted`} />
           </Box>
@@ -467,6 +543,25 @@ export default function AdminStatistics() {
             {data.period.label}: {t.opportunities} approved opportunities, {t.opportunitiesWithAttendance} with attendance submitted
             {t.cancelled ? `, ${t.cancelled} cancelled (not counted)` : ""}. Attendance rate = all attended ÷ all recorded.
           </Typography>
+          <Accordion disableGutters elevation={0} sx={{ mb: 3, borderRadius: "14px !important", bgcolor: "#F3F8F6", "&:before": { display: "none" } }}>
+            <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>What do the ranges mean?</Typography>
+            </AccordionSummary>
+            <AccordionDetails sx={{ pt: 0 }}>
+              <Typography variant="body2" sx={{ color: CHART.inkSecondary }}>
+                Counts and hours are exact. Rates and the median are treated as estimates of how students tend to
+                take part, so they come with a 95% range: the values the evidence supports. A rate based on few
+                students has a wide range - 12 of 12 attended is 100%, but the range is about 76-100%. The faint band
+                behind each rate bar shows its range. A change since last semester is marked "significant" only when
+                its range does not include zero; otherwise it is "within normal variation".
+              </Typography>
+              <Typography variant="caption" sx={{ color: CHART.inkMuted, display: "block", mt: 1 }}>
+                Methods: Wilson score interval for rates; bootstrap over students for the overall rate (the same
+                students attend many events) and the median; Newcombe's method for the change. Groups under 5 students
+                get no range.
+              </Typography>
+            </AccordionDetails>
+          </Accordion>
 
           {/* Charts */}
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "2fr 1fr" }, gap: 3, mb: 3 }}>
@@ -498,6 +593,7 @@ export default function AdminStatistics() {
                     { key: "attendees", label: "Attended", numeric: true },
                     { key: "hours", label: "Hours", numeric: true, render: (r) => fmt(r.hours) },
                     { key: "attendanceRate", label: "Rate", numeric: true, render: (r) => (r.attendanceRate === null ? "-" : `${fmt(r.attendanceRate)}%`) },
+                    { key: "ci", label: "95% range", numeric: true, render: (r) => range(r.attendanceRateCI) ?? "-" },
                   ]}
                   rows={data.byType}
                 />
@@ -512,7 +608,9 @@ export default function AdminStatistics() {
                     key: r.type,
                     label: typeLabel(r.type),
                     value: r.hours,
-                    detail: `${r.attendees} attended${r.attendanceRate === null ? "" : `, ${fmt(r.attendanceRate)}% rate`}`,
+                    detail: `${r.attendees} attended${
+                      r.attendanceRate === null ? "" : `, ${fmt(r.attendanceRate)}% rate (95% range ${range(r.attendanceRateCI)})`
+                    }`,
                   }))}
                 />
               )}
