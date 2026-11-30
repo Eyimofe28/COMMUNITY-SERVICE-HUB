@@ -1021,6 +1021,68 @@ describe("Student limit per opportunity", () => {
     });
 });
 // =============================================================================
+// Student Hours and the read-only data browser (admins only)
+// =============================================================================
+describe("Student hours and data browser", () => {
+    test("admins see each student's hours against their own requirement", async () => {
+        const res = await api("GET", "/admin/students/hours", { token: u.admin.token });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        const s1 = res.body.students.find((s) => s.userId === u.student1.userId);
+        assert.equal(s1.hours, await hoursTotal(u.student1.userId), "same total the student sees");
+        assert.equal(s1.requiredHours, res.body.requirements.standard);
+        assert.equal(s1.status, s1.hours >= s1.requiredHours ? "met" : s1.hours > 0 ? "in_progress" : "none");
+        assert.ok(!JSON.stringify(res.body).includes("Password_Hash"));
+    });
+
+    test("a student's record adds up to their total", async () => {
+        const res = await api("GET", `/admin/students/${u.student1.userId}/hours`, { token: u.admin.token });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.equal(res.body.recordedTotal, res.body.student.hours);
+        for (const r of res.body.records) {
+            assert.ok(["attended", "missed", "cancelled", "awaiting", "upcoming"].includes(r.outcome), r.outcome);
+        }
+        assert.equal((await api("GET", "/admin/students/999999/hours", { token: u.admin.token })).status, 404);
+    });
+
+    test("only admins see student hours and the data browser", async () => {
+        for (const token of [u.student1.token, u.faculty1.token, u.approver1.token]) {
+            assert.equal((await api("GET", "/admin/students/hours", { token })).status, 403);
+            assert.equal((await api("GET", `/admin/students/${u.student1.userId}/hours`, { token })).status, 403);
+            assert.equal((await api("GET", "/admin/data", { token })).status, 403);
+            assert.equal((await api("GET", "/admin/data/users", { token })).status, 403);
+        }
+    });
+
+    test("the data browser never shows password hashes", async () => {
+        const res = await api("GET", `/admin/data/users?search=${encodeURIComponent(email("student1"))}`, { token: u.admin.token });
+        assert.equal(res.status, 200);
+        assert.equal(res.body.total, 1);
+        assert.ok(!res.body.columns.some((c) => /password_hash/i.test(c.key)));
+        assert.ok(!JSON.stringify(res.body.rows).includes("$2"), "no bcrypt hash in any value");
+    });
+
+    test("only listed tables; sort and search cannot be used to inject SQL", async () => {
+        assert.equal((await api("GET", "/admin/data/pg_user", { token: u.admin.token })).status, 404);
+        const res = await api("GET", `/admin/data/users?sort=${encodeURIComponent('"User_ID"; DROP TABLE users;--')}&search=${encodeURIComponent("' OR 1=1 --")}`, { token: u.admin.token });
+        assert.equal(res.status, 200);
+        assert.equal(res.body.sort, "User_ID", "unknown sort falls back to the default column");
+        assert.equal(res.body.total, 0, "search text is matched literally");
+        const { rows } = await db.query("SELECT COUNT(*)::int AS n FROM users");
+        assert.ok(rows[0].n > 0, "users table still there");
+    });
+
+    test("pages of 50, and export returns every matching row", async () => {
+        const list = await api("GET", "/admin/data", { token: u.admin.token });
+        const reg = list.body.tables.find((t) => t.key === "registration");
+        const page = await api("GET", "/admin/data/registration?page=1", { token: u.admin.token });
+        assert.equal(page.body.pageSize, 50);
+        assert.ok(page.body.rows.length <= 50);
+        assert.equal(page.body.total, reg.rows);
+        const all = await api("GET", "/admin/data/registration?export=1", { token: u.admin.token });
+        assert.equal(all.body.rows.length, Math.min(reg.rows, 5000));
+    });
+});
+// =============================================================================
 // Server hardening
 // =============================================================================
 describe("Server hardening", () => {
