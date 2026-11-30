@@ -17,7 +17,7 @@ import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 
 // adjust this import path to where you put greetings.jpg
 import greetingsImg from "./greetings.png";
-import StudentSidebar from "./StudentSidebar";
+import AppLayout from "../../components/app/AppLayout";
 
 import Modal from "@mui/material/Modal";
 import { formatDate, formatTimeRange, formatHours } from "../../utils/dates";
@@ -125,10 +125,7 @@ export default function StudentDashboard() {
 
   return (
     
-    <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3}}>
-      
-      {/* LEFT: Vertical Nav */}
-      <StudentSidebar active="dashboard" />
+    <AppLayout active="dashboard">
 
       <Modal open={showModal} onClose={() => setShowModal(false)}>
         <Box
@@ -446,6 +443,6 @@ export default function StudentDashboard() {
         )}
         </Box>
       </Box>
-    </Box>
+    </AppLayout>
   );
 }

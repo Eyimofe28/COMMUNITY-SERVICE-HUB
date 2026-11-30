@@ -15,7 +15,7 @@ import {
 } from "@mui/material";
 
 import greetingsImg from "./checklist.jpg";
-import StudentSidebar from "./StudentSidebar";
+import AppLayout from "../../components/app/AppLayout";
 import { formatDate, formatTimeRange, formatHours, hasStarted } from "../../utils/dates";
 import { getErrorMessage } from "../../api/axios";
 import SearchField from "../../components/SearchField";
@@ -91,9 +91,7 @@ export default function RegisteredOpportunities() {
   );
 
   return (
-    <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3}}>
-      {/* LEFT NAV */}
-      <StudentSidebar active="registered" />
+    <AppLayout active="registered">
 
       {/* RIGHT MAIN AREA - header and greeting stay put; only the list scrolls
           (same layout as Service Progress) */}
@@ -298,6 +296,6 @@ export default function RegisteredOpportunities() {
         )}
         </Box>
       </Box>
-    </Box>
+    </AppLayout>
   );
 }

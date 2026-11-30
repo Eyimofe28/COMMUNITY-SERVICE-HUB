@@ -16,7 +16,7 @@ import { useCallback, useEffect, useState } from "react";
 import api, { getErrorMessage } from "../../api/axios";
 import { Box, Typography, TextField, Button, Divider } from "@mui/material";
 
-import FacultySidebar from "./FacultySidebar";
+import AppLayout from "../../components/app/AppLayout";
 import SearchField from "../../components/SearchField";
 import LoadError from "../../components/LoadError";
 import { useFeedback } from "../../components/Feedback";
@@ -94,8 +94,7 @@ export default function FacultyMessages() {
   );
 
   return (
-    <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3 }}>
-      <FacultySidebar active="messages" />
+    <AppLayout active="messages">
 
       {/* MAIN CONTENT */}
       <Box sx={{ flex: 1, bgcolor: "#fff", borderRadius: "30px", p: 4, display: "flex", gap: 3 }}>
@@ -236,6 +235,6 @@ export default function FacultyMessages() {
           )}
         </Box>
       </Box>
-    </Box>
+    </AppLayout>
   );
 }

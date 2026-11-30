@@ -35,7 +35,7 @@ import {
   TextField,
 } from "@mui/material";
 
-import FacultySidebar from "./FacultySidebar";
+import AppLayout from "../../components/app/AppLayout";
 import { getSession } from "../../utils/auth";
 import greetingsImg from "./greetings.png";
 import { formatDate, formatTimeRange, formatHours, hasStarted, isExpiredPending } from "../../utils/dates";
@@ -392,8 +392,7 @@ export default function FacultyDashboard() {
   // =========================================================
   return (
     
-    <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3}}>
-      <FacultySidebar active="dashboard" />
+    <AppLayout active="dashboard">
 
       <Box sx={{ flex: 1, borderRadius: "30px", bgcolor: "#ffffff", p: 4, overflow: "hidden", display: "flex", flexDirection: "column" }}>
         
@@ -544,6 +543,6 @@ export default function FacultyDashboard() {
           </Button>
         </DialogActions>
       </Dialog>
-    </Box>
+    </AppLayout>
   );
 }

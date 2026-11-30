@@ -32,7 +32,7 @@ import {
 
 import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
 
-import FacultySidebar from "./FacultySidebar";
+import AppLayout from "../../components/app/AppLayout";
 import { formatDate } from "../../utils/dates";
 import SearchField from "../../components/SearchField";
 import LoadError from "../../components/LoadError";
@@ -233,9 +233,8 @@ export default function FacultyAttendance() {
   const visibleOpps = opps.filter((opp) => matchesSearch(opp, search, OPPORTUNITY_SEARCH_FIELDS));
 
   return (
-    // Window-height frame: no outer page scrollbar - each panel scrolls its own list
-    <Box sx={{ height: "100vh", overflow: "hidden", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3}}>
-      <FacultySidebar active="attendance" />
+    // AppLayout: window-height frame on desktop (each panel scrolls its own list)
+    <AppLayout active="attendance">
 
       <Box
         sx={{
@@ -481,6 +480,6 @@ export default function FacultyAttendance() {
 
         </Paper>
       </Box>
-    </Box>
+    </AppLayout>
   );
 }
