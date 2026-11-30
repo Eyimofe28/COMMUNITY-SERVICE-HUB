@@ -8,6 +8,7 @@ const accountApproval = require("../controllers/accountApprovalController");
 const statistics = require("../controllers/statisticsController");
 const studentHours = require("../controllers/studentHoursController");
 const dataBrowser = require("../controllers/dataBrowserController");
+const gradTerm = require("../controllers/gradTermController");
 
 // List admins
 router.get("/admins", auth, isAdmin, adminController.getAdmins);
@@ -79,6 +80,11 @@ router.get("/data", auth, isAdmin, dataBrowser.listTables);
 router.get("/data/:table", auth, isAdmin, dataBrowser.getTableRows);
 router.put("/settings/required-hours", auth, isAdmin, accountApproval.updateRequiredHours);
 router.patch("/students/:userId/transfer", auth, isAdmin, accountApproval.setTransferStatus);
+
+// Expected graduation term: admin correction, and the at-risk limit (G1)
+router.put("/students/:userId/grad-term", auth, isAdmin, gradTerm.adminSetGradTerm);
+router.get("/settings/at-risk", auth, isAdmin, gradTerm.getAtRiskSetting);
+router.put("/settings/at-risk", auth, isAdmin, gradTerm.updateAtRiskSetting);
 
 // Most students one opportunity can take (migration 010)
 router.get("/settings/max-capacity", auth, isAdmin, accountApproval.getMaxCapacitySetting);

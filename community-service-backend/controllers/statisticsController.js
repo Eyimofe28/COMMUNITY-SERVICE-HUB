@@ -25,11 +25,18 @@
 // totals and rates and only counted. "Met the requirement" compares each
 // student's ALL-TIME hours with their OWN requirement (standard or confirmed
 // transfer), whatever period is selected.
+//
+// Graduation cohorts (G1): students grouped by expected graduation term, from
+// the current one on - how many, how many met their requirement, how many are
+// at risk (utils/gradTerm.js). These count EVERY student in the group (not a
+// sample), so they get no confidence range; groups under 5 show "<5" and hide
+// their met / at-risk counts. Independent of the selected period.
 // =============================================================================
 
 const db = require("../config/db");
 const { parsePeriod, previousPeriod, currentPeriod, periodOf, sortPeriodsNewestFirst, buildTerms, ALL_TIME } = require("../utils/semesters");
-const { getRequiredHours, getSemesterBounds } = require("../utils/settings");
+const { getRequiredHours, getSemesterBounds, getAtRiskLimit, requiredHoursFor } = require("../utils/settings");
+const { gradTerm, riskOf, position, earliestTerm } = require("../utils/gradTerm");
 const { wilson, newcombe, bootstrap, median: medianOf, pooledRate } = require("../utils/confidence");
 
 const SMALL_GROUP = 5;
@@ -253,6 +260,55 @@ async function engagementFor(period) {
     };
 }
 
+// Graduation cohorts: one row per expected term from the current one on, plus
+// students with no term set and students whose term passed unmet
+async function graduationCohorts(bounds) {
+    const [req, limit] = await Promise.all([getRequiredHours(), getAtRiskLimit()]);
+    const { rows } = await db.query(
+        `SELECT s."Service_Hours_Total" AS total, s."Transfer_Status" AS status, s."Grad_Season" AS season, s."Grad_Year" AS year
+         FROM student s JOIN users u ON u."User_ID" = s."User_ID"
+         WHERE u."Account_Status" = 'approved'`
+    );
+    const from = earliestTerm(bounds);
+    const fromPos = position(from.season.toLowerCase(), from.year);
+    const groups = new Map();
+    let notSet = 0;
+    let termPassed = 0;
+    for (const s of rows) {
+        const term = gradTerm(s.season, s.year);
+        if (!term) {
+            notSet += 1;
+            continue;
+        }
+        const hours = num(s.total);
+        const required = requiredHoursFor(s.status, req);
+        const risk = riskOf({ hours, required, term, limit, bounds });
+        if (position(term.season.toLowerCase(), term.year) < fromPos) {
+            if (risk.termPassed) termPassed += 1;
+            continue;
+        }
+        const g = groups.get(term.key) || { ...term, students: 0, met: 0, atRisk: 0 };
+        g.students += 1;
+        if (hours >= required) g.met += 1;
+        if (risk.atRisk) g.atRisk += 1;
+        groups.set(term.key, g);
+    }
+    const cohorts = [...groups.values()]
+        .sort((a, b) => position(a.season.toLowerCase(), a.year) - position(b.season.toLowerCase(), b.year))
+        .map((g) => {
+            const small = g.students < SMALL_GROUP;
+            return {
+                key: g.key,
+                label: g.label,
+                students: protect(g.students),
+                // A group under 5 hides these too (they would identify students)
+                met: small ? null : protect(g.met),
+                atRisk: small ? null : protect(g.atRisk),
+            };
+        });
+    return { cohorts, notSet: protect(notSet), termPassed: protect(termPassed), atRiskLimit: limit };
+}
+
 // The periods the dropdown offers: every semester with an opportunity, the
 // current semester, newest first, then "All time"
 async function availablePeriods(terms) {
@@ -271,7 +327,8 @@ async function availablePeriods(terms) {
 exports.getStatistics = async (req, res) => {
     try {
         // Semester months as set by the admin (Settings page)
-        const terms = buildTerms(await getSemesterBounds());
+        const bounds = await getSemesterBounds();
+        const terms = buildTerms(bounds);
         const period = req.query.period ? parsePeriod(req.query.period, terms) : currentPeriod(terms);
         if (!period) {
             return res.status(400).json({ message: 'Period must be like "fall-2026", "spring-2027" or "all".' });
@@ -287,6 +344,7 @@ exports.getStatistics = async (req, res) => {
             engagementFor(period),
             availablePeriods(terms),
         ]);
+        const graduation = await graduationCohorts(bounds);
 
         // Attendance-rate change vs the previous semester, in percentage points
         const change = previousTotals
@@ -308,6 +366,7 @@ exports.getStatistics = async (req, res) => {
             byType,
             trend,
             engagement,
+            graduation,
         });
     } catch (error) {
         console.error("Statistics Error:", error);

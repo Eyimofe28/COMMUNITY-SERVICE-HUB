@@ -5,6 +5,7 @@
 //   POST /api/auth/login            check credentials, return a login token (JWT)
 //   POST /api/auth/change-password  change own password (must be logged in)
 //   GET  /api/auth/me               current user + current role (must be logged in)
+//   PUT  /api/auth/grad-term        a student sets their expected graduation term (G1)
 //
 // SECURITY: signup/login are rate limited against brute force; change-password
 //   requires a valid token (auth middleware) AND the current password.
@@ -17,10 +18,13 @@ const router = express.Router();
 const auth = require('../middleware/authMiddleware');
 const { loginLimiter, signupLimiter } = require('../middleware/rateLimiters');
 const { signup, login, changePassword, me } = require('../controllers/authController');
+const { updateMyGradTerm } = require('../controllers/gradTermController');
+const { isStudent } = require('../middleware/roleMiddleware');
 
 router.post('/signup', signupLimiter, signup);
 router.post('/login', loginLimiter, login);
 router.post('/change-password', auth.allowingPasswordChange, changePassword);
 router.get('/me', auth.allowingPasswordChange, me);
+router.put('/grad-term', auth, isStudent, updateMyGradTerm);
 
 module.exports = router;
