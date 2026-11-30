@@ -132,7 +132,7 @@ before(async () => {
     // Remember the approval switches so they can be restored, then switch them off
     // Approval switches and the hours requirement are changed by tests; restore them afterwards
     savedSettings = (await db.query(
-        `SELECT "Key", "Value" FROM app_settings WHERE "Key" LIKE 'require_approval_%' OR "Key" LIKE 'required_hours_%' OR "Key" IN ('max_capacity', 'semester_bounds')`
+        `SELECT "Key", "Value" FROM app_settings WHERE "Key" LIKE 'require_approval_%' OR "Key" LIKE 'required_hours_%' OR "Key" IN ('max_capacity', 'semester_bounds', 'at_risk_hours_per_semester')`
     )).rows;
     await db.query(`UPDATE app_settings SET "Value" = 'false' WHERE "Key" LIKE 'require_approval_%'`);
 
@@ -1090,6 +1090,150 @@ describe("Student hours and data browser", () => {
         assert.equal(all.body.rows.length, Math.min(reg.rows, 5000));
     });
 });
+// =============================================================================
+// Expected graduation term (G1)
+// =============================================================================
+describe("Graduation term", () => {
+    const g = {};              // g.student = login body; g.earliest = { season, year }
+    const historyCount = async (id) =>
+        (await db.query('SELECT COUNT(*)::int AS n FROM grad_term_history WHERE "Student_ID" = $1', [id])).rows[0].n;
+    const listRow = async (id) =>
+        (await api("GET", "/admin/students/hours", { token: u.admin.token })).body.students.find((s) => s.userId === id);
+
+    before(async () => {
+        // The earliest term a student may pick right now (from any student's /me)
+        g.earliest = (await api("GET", "/auth/me", { token: u.student1.token })).body.graduation.earliest;
+        const res = await signup("grad1", "student", { gradSeason: g.earliest.season, gradYear: g.earliest.year });
+        assert.equal(res.status, 201, JSON.stringify(res.body));
+        g.student = await login("grad1");
+    });
+
+    test("sign-up saves the term and starts its history", async () => {
+        const me = (await api("GET", "/auth/me", { token: g.student.token })).body;
+        assert.equal(me.graduation.term.label, `${g.earliest.season} ${g.earliest.year}`);
+        assert.equal(me.graduation.semestersLeft, 1, "graduating this semester: 1 left");
+        assert.equal(me.graduation.passed, false);
+        assert.equal(typeof me.graduation.atRiskLimit, "number");
+        assert.equal(await historyCount(g.student.userId), 1);
+    });
+
+    test("sign-up rejects a past or malformed term", async () => {
+        const past = await signup("grad2", "student", { gradSeason: "Spring", gradYear: 2001 });
+        assert.equal(past.status, 400);
+        assert.match(past.body.message, /or later/);
+        const bad = await signup("grad3", "student", { gradSeason: "Summer", gradYear: 2030 });
+        assert.equal(bad.status, 400);
+        // Optional: a student can sign up without one
+        assert.equal((await signup("grad4", "student")).status, 201);
+        const me = (await api("GET", "/auth/me", { token: (await login("grad4")).token })).body;
+        assert.equal(me.graduation.term, null);
+    });
+
+    test("graduating this semester with no hours is at risk", async () => {
+        const row = await listRow(g.student.userId);
+        assert.equal(row.semestersLeft, 1);
+        assert.equal(row.perSemester, row.requiredHours);
+        assert.equal(row.atRisk, true);
+        assert.equal(row.movedIn, null, "the first term set is not a move");
+    });
+
+    test("a student moving their term is logged and shown as moved in", async () => {
+        const later = { season: "Fall", year: g.earliest.year + 2 };
+        const res = await api("PUT", "/auth/grad-term", { token: g.student.token, body: later });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.equal(res.body.gradTerm.label, `Fall ${later.year}`);
+        assert.equal(await historyCount(g.student.userId), 2);
+
+        const list = (await api("GET", "/admin/students/hours", { token: u.admin.token })).body;
+        const row = list.students.find((s) => s.userId === g.student.userId);
+        assert.equal(row.gradTerm.key, `fall-${later.year}`);
+        assert.equal(row.movedIn.from.label, `${g.earliest.season} ${g.earliest.year}`);
+        assert.equal(row.movedIn.byStudent, true);
+        assert.equal(row.atRisk, false, "more semesters left: no longer at risk");
+        assert.ok(list.recentMoves.some((m) => m.userId === g.student.userId && m.to.key === `fall-${later.year}`));
+        assert.equal(list.recentMoveDays, 60);
+    });
+
+    test("saving the same term changes nothing; students cannot pick a past term", async () => {
+        const me = (await api("GET", "/auth/me", { token: g.student.token })).body;
+        const same = await api("PUT", "/auth/grad-term", { token: g.student.token, body: { season: me.graduation.term.season, year: me.graduation.term.year } });
+        assert.equal(same.status, 200);
+        assert.match(same.body.message, /Nothing changed/);
+        assert.equal(await historyCount(g.student.userId), 2);
+        assert.equal((await api("PUT", "/auth/grad-term", { token: g.student.token, body: { season: "Fall", year: 2001 } })).status, 400);
+    });
+
+    test("an admin can correct it, including to a past term", async () => {
+        const res = await api("PUT", `/admin/students/${g.student.userId}/grad-term`, { token: u.admin.token, body: { season: "Spring", year: 2020 } });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        const row = await listRow(g.student.userId);
+        assert.equal(row.termPassed, true, "past term, requirement not met");
+        assert.equal(row.atRisk, false);
+
+        const detail = (await api("GET", `/admin/students/${g.student.userId}/hours`, { token: u.admin.token })).body;
+        assert.equal(detail.gradTermHistory.length, 3);
+        assert.equal(detail.gradTermHistory[0].to.label, "Spring 2020");
+        assert.equal(detail.gradTermHistory[0].changedByRole, "admin");
+        assert.equal(detail.student.gradTerm.label, "Spring 2020");
+
+        assert.equal((await api("PUT", "/admin/students/999999/grad-term", { token: u.admin.token, body: { season: "Fall", year: 2027 } })).status, 404);
+    });
+
+    test("a student can clear it", async () => {
+        const res = await api("PUT", "/auth/grad-term", { token: g.student.token, body: { season: null, year: null } });
+        assert.equal(res.status, 200);
+        assert.equal(res.body.gradTerm, null);
+        assert.equal((await listRow(g.student.userId)).gradTerm, null);
+    });
+
+    test("only students set their own term; only admins correct others", async () => {
+        const body = { season: "Fall", year: g.earliest.year + 1 };
+        for (const token of [u.faculty1.token, u.approver1.token, u.admin.token]) {
+            assert.equal((await api("PUT", "/auth/grad-term", { token, body })).status, 403);
+        }
+        for (const token of [u.student1.token, u.faculty1.token, u.approver1.token]) {
+            assert.equal((await api("PUT", `/admin/students/${g.student.userId}/grad-term`, { token, body })).status, 403);
+            assert.equal((await api("GET", "/admin/settings/at-risk", { token })).status, 403);
+        }
+    });
+
+    test("the at-risk limit is admin-set and changes who is flagged", async () => {
+        await api("PUT", "/auth/grad-term", { token: g.student.token, body: { season: g.earliest.season, year: g.earliest.year } });
+        assert.equal((await api("PUT", "/admin/settings/at-risk", { token: u.admin.token, body: { limit: 0 } })).status, 400);
+        assert.equal((await api("PUT", "/admin/settings/at-risk", { token: u.admin.token, body: { limit: 30.25 } })).status, 400);
+        const high = await api("PUT", "/admin/settings/at-risk", { token: u.admin.token, body: { limit: 100 } });
+        assert.equal(high.status, 200);
+        assert.equal((await api("GET", "/admin/settings/at-risk", { token: u.admin.token })).body.limit, 100);
+        const row = await listRow(g.student.userId);
+        assert.equal(row.atRisk, row.perSemester > 100);
+        await api("PUT", "/admin/settings/at-risk", { token: u.admin.token, body: { limit: 30 } });
+        assert.equal((await listRow(g.student.userId)).atRisk, true);
+    });
+
+    test("the dashboard counts graduation cohorts without naming anyone", async () => {
+        const stats = (await api("GET", "/admin/statistics", { token: u.admin.token })).body;
+        assert.ok(Array.isArray(stats.graduation.cohorts));
+        for (const c of stats.graduation.cohorts) {
+            if (c.students === "<5") {
+                assert.equal(c.met, null);
+                assert.equal(c.atRisk, null);
+            } else {
+                assert.ok(c.students >= 5);
+            }
+        }
+        assert.ok(stats.graduation.notSet === "<5" || typeof stats.graduation.notSet === "number");
+        assert.ok(!JSON.stringify(stats.graduation).includes("grad1"), "no names or emails");
+    });
+
+    test("the data page shows the graduation columns and history", async () => {
+        const student = await api("GET", `/admin/data/student?search=${encodeURIComponent(email("grad1"))}`, { token: u.admin.token });
+        assert.ok(student.body.columns.some((c) => c.key === "Grad_Season"));
+        const history = await api("GET", "/admin/data/grad_term_history", { token: u.admin.token });
+        assert.equal(history.status, 200);
+        assert.ok(history.body.total >= 5);
+    });
+});
+
 // =============================================================================
 // Admin password reset (A1)
 // =============================================================================

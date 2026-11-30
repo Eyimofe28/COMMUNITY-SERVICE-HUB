@@ -14,6 +14,9 @@
 //   max_capacity
 //       most students one opportunity can take (migration 010); "Max students"
 //       left empty on the form stores this number
+//   at_risk_hours_per_semester
+//       a student is "at risk" when the hours they still need, spread over the
+//       semesters left before their graduation term, exceed this (migration 013)
 //   required_hours_standard / required_hours_transfer
 //       service hours students need (migration 009); transfer applies only to
 //       students whose transfer status an admin has confirmed
@@ -32,6 +35,7 @@ const DEFAULTS = {
     required_hours_transfer: "40",
     max_capacity: "150",
     semester_bounds: "5,7",
+    at_risk_hours_per_semester: "30",
 };
 
 // Highest maximum an admin can choose (the Capacity column's CHECK, migration 004)
@@ -90,6 +94,12 @@ async function getRequiredHours(runner = db) {
     };
 }
 
+// At-risk limit: hours per remaining semester (half-hour steps, 1-100)
+const MAX_AT_RISK_LIMIT = 100;
+const getAtRiskLimit = async (runner = db) => Number(await getSetting("at_risk_hours_per_semester", runner));
+const isValidAtRiskLimit = (value) =>
+    typeof value === "number" && Number.isFinite(value) && value >= 1 && value <= MAX_AT_RISK_LIMIT && Number.isInteger(value * 2);
+
 // The requirement for one student: transfer only once an admin confirmed it
 const requiredHoursFor = (transferStatus, requirements) =>
     transferStatus === "confirmed" ? requirements.transfer : requirements.standard;
@@ -117,4 +127,7 @@ module.exports = {
     isValidMaxCapacity,
     MAX_CAPACITY_CEILING,
     getSemesterBounds,
+    getAtRiskLimit,
+    isValidAtRiskLimit,
+    MAX_AT_RISK_LIMIT,
 };

@@ -45,7 +45,7 @@ const TABLES = [
     {
         key: "student",
         label: "Students",
-        description: "Student details: total verified hours and transfer status.",
+        description: "Student details: total verified hours, transfer status and expected graduation term.",
         from: `student s JOIN users u ON u."User_ID" = s."User_ID"`,
         defaultSort: "User_ID",
         columns: [
@@ -54,6 +54,8 @@ const TABLES = [
             { key: "Email", label: "Email", sql: `u."Email"` },
             { key: "Service_Hours_Total", label: "Hours total", sql: `s."Service_Hours_Total"`, type: "number" },
             { key: "Transfer_Status", label: "Transfer status", sql: `s."Transfer_Status"` },
+            { key: "Grad_Season", label: "Graduation season", sql: `s."Grad_Season"` },
+            { key: "Grad_Year", label: "Graduation year", sql: `s."Grad_Year"`, type: "number" },
         ],
     },
     {
@@ -140,9 +142,24 @@ const TABLES = [
         ],
     },
     {
+        key: "grad_term_history",
+        label: "Graduation changes",
+        description: "Every change of a student's expected graduation term: old, new, who changed it and when.",
+        from: `grad_term_history h JOIN users u ON u."User_ID" = h."Student_ID" LEFT JOIN users c ON c."User_ID" = h."Changed_By"`,
+        defaultSort: "History_ID",
+        columns: [
+            { key: "History_ID", label: "ID", sql: `h."History_ID"`, type: "number" },
+            { key: "Student", label: "Student", sql: name("u") },
+            { key: "Old_Term", label: "From", sql: `h."Old_Season" || ' ' || h."Old_Year"` },
+            { key: "New_Term", label: "To", sql: `h."New_Season" || ' ' || h."New_Year"` },
+            { key: "Changed_By", label: "Changed by", sql: name("c") },
+            { key: "Changed_At", label: "Changed", sql: `h."Changed_At"`, type: "datetime" },
+        ],
+    },
+    {
         key: "app_settings",
         label: "Settings",
-        description: "Admin settings (approval switches, office contact, requirements, limits, semesters).",
+        description: "Admin settings (approval switches, office contact, requirements, limits, semesters, at-risk limit).",
         from: `app_settings s`,
         defaultSort: "Key",
         columns: [

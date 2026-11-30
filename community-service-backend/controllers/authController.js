@@ -16,7 +16,9 @@ const db = require("../config/db");
 const { validatePassword, hashPassword, verifyPassword, needsRehash } = require("../utils/passwordPolicy");
 const { normalizeEmail, validateName, validateEmail, validateDepartment } = require("../utils/validation");
 const { effectiveRole, accountStatusNotice } = require("../utils/roles");
-const { requiresApproval, getOfficeContact, getRequiredHours, requiredHoursFor } = require("../utils/settings");
+const { requiresApproval, getOfficeContact, getRequiredHours, requiredHoursFor, getSemesterBounds, getAtRiskLimit } = require("../utils/settings");
+const { validateGradTerm, gradTerm, earliestTerm, semestersLeft, YEARS_AHEAD } = require("../utils/gradTerm");
+const { todayOnCampus } = require("../utils/dates");
 
 // Postgres error code for a UNIQUE constraint violation (e.g. duplicate email)
 const UNIQUE_VIOLATION = "23505";
@@ -31,7 +33,7 @@ const TOKEN_LIFETIME = process.env.JWT_EXPIRES_IN || "1d";
 // Accounts are created immediately. Admin approval of new accounts is planned.
 // -----------------------------------------------------------------------------
 exports.signup = async (req, res) => {
-    const { email, password, role, firstName, lastName, department, transferStudent } = req.body;
+    const { email, password, role, firstName, lastName, department, transferStudent, gradSeason, gradYear } = req.body;
 
     let client;
     try {
@@ -65,6 +67,13 @@ exports.signup = async (req, res) => {
             return res.status(400).json({ message: "transferStudent must be true or false." });
         }
         const transferStatus = role === "student" && transferStudent === true ? "pending" : "none";
+
+        // Students may give their expected graduation term (optional; G1)
+        const hasGradTerm = role === "student" && gradSeason !== undefined && gradSeason !== null && gradSeason !== "";
+        if (hasGradTerm) {
+            const gradError = validateGradTerm(gradSeason, Number(gradYear), { bounds: await getSemesterBounds() });
+            if (gradError) return res.status(400).json({ message: gradError });
+        }
 
         // Friendly early check for an existing account (the UNIQUE constraint on
         // users."Email" is the real guarantee - see the catch block below)
@@ -100,9 +109,17 @@ exports.signup = async (req, res) => {
 
         if (role === "student") {
             await client.query(
-                'INSERT INTO student ("User_ID", "Service_Hours_Total", "Transfer_Status") VALUES ($1, 0, $2)',
-                [userId, transferStatus]
+                `INSERT INTO student ("User_ID", "Service_Hours_Total", "Transfer_Status", "Grad_Season", "Grad_Year")
+                 VALUES ($1, 0, $2, $3, $4)`,
+                [userId, transferStatus, hasGradTerm ? gradSeason : null, hasGradTerm ? Number(gradYear) : null]
             );
+            // The first entry of the graduation-term history
+            if (hasGradTerm) {
+                await client.query(
+                    `INSERT INTO grad_term_history ("Student_ID", "New_Season", "New_Year", "Changed_By") VALUES ($1, $2, $3, $1)`,
+                    [userId, gradSeason, Number(gradYear)]
+                );
+            }
         }
 
         if (role === "faculty") {
@@ -251,13 +268,35 @@ function signToken(userId, role) {
 // changed by an admin (e.g. promoted to approver) is picked up without logging
 // in again. The role is the one authMiddleware read from the database.
 // -----------------------------------------------------------------------------
-// For students: { transferStatus, requiredHours, requirements: { standard, transfer } }
+// For students: { transferStatus, requiredHours, requirements: { standard, transfer }, graduation }
+//   graduation (G1): { term, semestersLeft, semestersLeftWithSummer, passed,
+//     earliest, latestYear, atRiskLimit } - term is null until the student sets it
 async function studentRequirement(user) {
   if (user.info.Role !== "student") return {};
-  const { rows } = await db.query('SELECT "Transfer_Status" FROM student WHERE "User_ID" = $1', [user.userId]);
+  const { rows } = await db.query(
+    'SELECT "Transfer_Status", "Grad_Season", "Grad_Year" FROM student WHERE "User_ID" = $1',
+    [user.userId]
+  );
   const transferStatus = rows[0]?.Transfer_Status || "none";
   const requirements = await getRequiredHours();
-  return { transferStatus, requiredHours: requiredHoursFor(transferStatus, requirements), requirements };
+  const bounds = await getSemesterBounds();
+  const term = gradTerm(rows[0]?.Grad_Season, rows[0]?.Grad_Year);
+  const standard = semestersLeft(term, { bounds });
+  const earliest = earliestTerm(bounds);
+  return {
+    transferStatus,
+    requiredHours: requiredHoursFor(transferStatus, requirements),
+    requirements,
+    graduation: {
+      term,
+      semestersLeft: standard.left,
+      semestersLeftWithSummer: semestersLeft(term, { bounds, includeSummer: true }).left,
+      passed: standard.passed,
+      earliest,
+      latestYear: Number(todayOnCampus().slice(0, 4)) + YEARS_AHEAD,
+      atRiskLimit: await getAtRiskLimit(),
+    },
+  };
 }
 
 exports.me = async (req, res) => {
