@@ -235,7 +235,7 @@ function OpportunityTable({ rows, periodKey }) {
           </Typography>
         </Box>
         <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
-          <SearchField value={search} onChange={setSearch} placeholder="Search opportunities" width={220} />
+          <SearchField value={search} onChange={setSearch} placeholder="Search opportunities" width={{ xs: "100%", sm: 220 }} />
           <Button
             variant="outlined"
             startIcon={<FileDownloadRoundedIcon />}
@@ -385,13 +385,15 @@ function EngagementCard({ engagement, periodLabelText }) {
         />
       }
     >
-      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 1.5, mb: 2.5 }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 1.5, mb: 2.5, "@media (max-width: 359.95px)": { gridTemplateColumns: "minmax(0, 1fr)" } }}>
         {[
           ["Active students", e.activeStudents],
           ["Average hours", e.meanHoursPerActiveStudent],
           ["Median hours", e.medianHoursPerActiveStudent],
         ].map(([label, value]) => (
-          <Box key={label} sx={{ bgcolor: "#F3F8F6", borderRadius: "12px", p: 1.5 }}>
+          <Box key={label} sx={{ bgcolor: "#F3F8F6", borderRadius: "12px", p: 1.5, minWidth: 0,
+            // A narrow tile wraps the confidence chip instead of letting it spill out
+            "& .MuiChip-root": { maxWidth: "100%", height: "auto", py: 0.25 }, "& .MuiChip-label": { whiteSpace: "normal" } }}>
             <Typography variant="caption" sx={{ color: CHART.inkSecondary }}>
               {label}
             </Typography>
@@ -559,7 +561,9 @@ export default function AdminStatistics() {
           {error && <LoadError message={error} onRetry={() => load(period)} sx={{ mb: 2 }} />}
 
           {/* R2 + R3 figures */}
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", lg: "repeat(4, 1fr)" }, gap: 2, mb: 3 }}>
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, gap: 2, mb: 3,
+            // One tile per row on the narrowest phones (under 360px)
+            "@media (max-width: 359.95px)": { gridTemplateColumns: "minmax(0, 1fr)" } }}>
             <StatTile label="Registrations" value={t.registrations} previous={prev?.totals.registrations} previousLabel={prev?.label}
               hint={`${t.opportunities} opportunities`} />
             <StatTile label="Recorded attendees" value={t.attendees} previous={prev?.totals.attendees} previousLabel={prev?.label}
@@ -597,8 +601,9 @@ export default function AdminStatistics() {
             </AccordionDetails>
           </Accordion>
 
-          {/* Charts */}
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "2fr 1fr" }, gap: 3, mb: 3 }}>
+          {/* Charts (minmax(0, ...) lets columns shrink on phones instead of being
+              stretched by their widest content) */}
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 2fr) minmax(0, 1fr)" }, gap: 3, mb: 3 }}>
             <ChartCard
               title="Verified hours over time"
               subtitle={data.trend.unit === "week" ? `Per week, ${data.period.label}` : "Per month, all time"}
@@ -655,8 +660,9 @@ export default function AdminStatistics() {
           </Box>
 
           {/* R4 table + needs attention (left) | R5 engagement (right) */}
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "2fr 1fr" }, gap: 3, alignItems: "start" }}>
-            <Box sx={{ display: "grid", gap: 3, minWidth: 0 }}>
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 2fr) minmax(0, 1fr)" }, gap: 3, alignItems: "start" }}>
+            {/* The wide opportunity table scrolls sideways inside its own card */}
+            <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 3, minWidth: 0 }}>
               <OpportunityTable rows={data.opportunities} periodKey={data.period.key} />
               <NeedsAttention />
             </Box>

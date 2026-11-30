@@ -58,7 +58,9 @@ function NavItem({ label, Icon, active, onClick }) {
         aria-current={active ? "page" : undefined}
         aria-label={label}
         sx={{
-          width: "100%",
+          width: { md: "100%" },
+          // Phones: the icons share the row (at least 40px each)
+          flex: { xs: "1 0 40px", md: "none" },
           justifyContent: { xs: "center", md: "flex-start" },
           gap: 1.5,
           px: { xs: 1.25, md: 2 },
@@ -112,13 +114,19 @@ export default function AdminLayout({ active, title, subtitle, actions, children
           display: "flex",
           flexDirection: { xs: "row", md: "column" },
           alignItems: { xs: "center", md: "stretch" },
-          gap: 1,
+          gap: { xs: 0.5, md: 1 },
           height: { md: "100%" },
+          // Very narrow phones: the icon row swipes sideways instead of widening the page
+          minWidth: 0,
+          overflowX: { xs: "auto", md: "visible" },
+          scrollbarWidth: "none",
+          "&::-webkit-scrollbar": { display: "none" },
           boxSizing: "border-box",
         }}
       >
         {/* Brand: leaf tile the height of the two-line name, centred beside it */}
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: { md: 3.5 }, mr: { xs: 1, md: 0 }, px: { md: 0.5 } }}>
+        {/* (hidden on phones to leave the row for the page icons) */}
+        <Box sx={{ display: { xs: "none", md: "flex" }, alignItems: "center", gap: 1.5, mb: { md: 3.5 }, px: { md: 0.5 } }}>
           <Box sx={{ width: 46, height: 46, borderRadius: "12px", bgcolor: "#fff", display: "grid", placeItems: "center", flexShrink: 0 }}>
             <Leaf />
           </Box>
@@ -149,9 +157,9 @@ export default function AdminLayout({ active, title, subtitle, actions, children
           sx={{
             bgcolor: "#fff",
             borderRadius: "20px",
-            px: 3,
+            px: { xs: 2, sm: 3 },
             py: 2.25,
-            mb: 3,
+            mb: { xs: 2, md: 3 },
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",

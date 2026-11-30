@@ -75,7 +75,8 @@ export default function Welcome() {
           sx={{
             position: "relative",
             zIndex: 1,
-            width: { xs: "100%", md: "50%" },
+            // 50% plus its 32px side padding (desktop widths include the padding, so the layout matches the original design under border-box)
+            width: { xs: "100%", md: "calc(50% + 64px)" },
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -125,7 +126,8 @@ export default function Welcome() {
           sx={{
             position: "relative",
             zIndex: 1,
-            width: { xs: "100%", md: "34%" },
+            // 34% plus its 32px side padding (desktop widths include the padding, so the layout matches the original design under border-box)
+            width: { xs: "100%", md: "calc(34% + 64px)" },
             ml: { md: "auto" },
             display: "flex",
             flexDirection: "column",

@@ -34,6 +34,7 @@ import api, { getErrorMessage } from "../api/axios";
 import { formatDate, formatTimeRange, formatHours, hasStarted } from "../utils/dates";
 import LoadError from "./LoadError";
 import { useFeedback } from "./Feedback";
+import { SCROLLABLE_TABS } from "./app/pageStyles";
 
 // Tabs: label + which Approval_Status it shows (null = all)
 const TABS = [
@@ -131,7 +132,7 @@ export default function OpportunitiesOverviewCard({ fill = false }) {
       </Typography>
 
 
-      <Tabs value={tab} onChange={(e, v) => setTab(v)} sx={{ mt: 1 }}>
+      <Tabs value={tab} onChange={(e, v) => setTab(v)} sx={{ mt: 1 }} {...SCROLLABLE_TABS}>
         {TABS.map((t) => (
           <Tab key={t.label} label={`${t.label} (${countFor(t.status)})`} sx={{ fontWeight: 600, color: t.color }} />
         ))}
