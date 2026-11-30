@@ -11,6 +11,10 @@
 //   The role is read fresh from the database on every request, so role changes
 //   apply immediately. Only non-sensitive user fields are loaded - never the
 //   password hash.
+// TEMPORARY PASSWORDS: after an admin resets a password, the account may only
+//   choose a new password (and ask who it is) until it does: every other route
+//   answers 403 with code PASSWORD_CHANGE_REQUIRED. Those two routes use
+//   auth.allowingPasswordChange instead of auth.
 // ERROR HANDLING: any problem -> 401, which tells the frontend to log in again.
 // =============================================================================
 
@@ -18,7 +22,7 @@ const jwt = require("jsonwebtoken");
 const db = require("../config/db");
 const { effectiveRole, USER_WITH_ROLE_SQL } = require("../utils/roles");
 
-module.exports = async (req, res, next) => {
+const authenticate = (allowPasswordChange) => async (req, res, next) => {
     try {
         // 1. Read the token from the Authorization header
         const authHeader = req.headers.authorization;
@@ -56,13 +60,22 @@ module.exports = async (req, res, next) => {
             return res.status(401).json({ message: "Your password was changed. Please log in again." });
         }
 
-        // 6. Attach the user to the request for the route handlers.
+        // 6. A temporary password (set by an admin) must be replaced first
+        if (rows[0].Must_Change_Password && !allowPasswordChange) {
+            return res.status(403).json({
+                code: "PASSWORD_CHANGE_REQUIRED",
+                message: "Choose a new password to continue.",
+            });
+        }
+
+        // 7. Attach the user to the request for the route handlers.
         //    The role comes from the database, NOT from the token, so an admin
         //    promoting/demoting an approver takes effect on the very next request.
-        const { Approver, Password_Changed_At, ...info } = rows[0];
+        const { Approver, Password_Changed_At, Must_Change_Password, ...info } = rows[0];
         req.user = {
             userId: decoded.userId,
             role: effectiveRole(info.Role, Approver),
+            mustChangePassword: Must_Change_Password === true,
             info
         };
 
@@ -79,3 +92,8 @@ module.exports = async (req, res, next) => {
         return res.status(500).json({ message: "Server error while checking your login. Please try again." });
     }
 };
+
+// Every protected route
+module.exports = authenticate(false);
+// Change password and "who am I": also reachable with a temporary password
+module.exports.allowingPasswordChange = authenticate(true);

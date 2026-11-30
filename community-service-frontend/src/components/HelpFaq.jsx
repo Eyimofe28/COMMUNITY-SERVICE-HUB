@@ -222,6 +222,15 @@ const APPROVER = [
 
 const account = (officeContact) => [
   {
+    q: "I forgot my password. What do I do?",
+    a: (
+      <P>
+        Contact {officeContact}. They'll give you a temporary password; log in with it and you'll be asked to
+        choose your own straight away. The office never sees the password you choose.
+      </P>
+    ),
+  },
+  {
     q: "How do I change my name, email or department?",
     a: <P>These match official records, so they're changed for you. Contact {officeContact}.</P>,
   },

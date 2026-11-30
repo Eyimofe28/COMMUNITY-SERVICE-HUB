@@ -8,6 +8,8 @@
 //
 // SECURITY: signup/login are rate limited against brute force; change-password
 //   requires a valid token (auth middleware) AND the current password.
+//   change-password and me stay open to an account with a temporary password
+//   (set by an admin) so it can choose its own; everything else is closed to it.
 // =============================================================================
 
 const express = require('express');
@@ -18,7 +20,7 @@ const { signup, login, changePassword, me } = require('../controllers/authContro
 
 router.post('/signup', signupLimiter, signup);
 router.post('/login', loginLimiter, login);
-router.post('/change-password', auth, changePassword);
-router.get('/me', auth, me);
+router.post('/change-password', auth.allowingPasswordChange, changePassword);
+router.get('/me', auth.allowingPasswordChange, me);
 
 module.exports = router;

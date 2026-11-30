@@ -4,12 +4,16 @@
 // Lists every account with its role and status. Filter by role with the tabs,
 // search by name or email, and promote/demote faculty with the Approver switch.
 // Students have a "View hours" link to their record on the Student Hours page.
+// Reset password (students and faculty, A1): after a confirmation, the server
+// makes a temporary password that is shown here ONCE with a Copy button; the
+// person must choose their own at their next login and is signed out everywhere.
 //
 // Promoting/demoting takes effect immediately (roles are read from the database
 // on every request). A promoted approver keeps managing the opportunities they
 // already created, but can no longer create new ones or approve their own.
 //
-// API (admins only): GET /admin/users, PATCH /admin/faculty/:userId/approver
+// API (admins only): GET /admin/users, PATCH /admin/faculty/:userId/approver,
+//   POST /admin/users/:userId/reset-password
 // =============================================================================
 
 import { useEffect, useMemo, useState } from "react";
@@ -29,7 +33,13 @@ import {
   TextField,
   InputAdornment,
   CircularProgress,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
 } from "@mui/material";
+import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 
 import api, { getErrorMessage } from "../api/axios";
@@ -71,6 +81,10 @@ export default function UsersCard({ fill = false }) {
   const feedback = useFeedback();
   const navigate = useNavigate();
   const [loadError, setLoadError] = useState("");
+  // Reset password: the user being confirmed, then the one-time result
+  const [resetTarget, setResetTarget] = useState(null);
+  const [resetResult, setResetResult] = useState(null); // { user, temporaryPassword }
+  const [resetting, setResetting] = useState(false);
 
   const loadUsers = async () => {
     setLoadError("");
@@ -114,6 +128,29 @@ export default function UsersCard({ fill = false }) {
       feedback.error(getErrorMessage(err, "Failed to update transfer status."));
     } finally {
       setSavingId(null);
+    }
+  };
+
+  const resetPassword = async () => {
+    setResetting(true);
+    try {
+      const res = await api.post(`/admin/users/${resetTarget.User_ID}/reset-password`);
+      setResetResult({ user: resetTarget, temporaryPassword: res.data.temporaryPassword });
+      setResetTarget(null);
+      await loadUsers();
+    } catch (err) {
+      feedback.error(getErrorMessage(err, "Failed to reset the password."));
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  const copyPassword = async () => {
+    try {
+      await navigator.clipboard.writeText(resetResult.temporaryPassword);
+      feedback.success("Temporary password copied.");
+    } catch {
+      feedback.error("Couldn't copy. Select the password and copy it instead.");
     }
   };
 
@@ -207,6 +244,9 @@ export default function UsersCard({ fill = false }) {
                     {u.Role === "student" && u.Transfer_Status === "pending" && (
                       <Chip size="small" label="Transfer - waiting for confirmation" sx={{ bgcolor: "#FEF3C7" }} />
                     )}
+                    {u.Must_Change_Password && (
+                      <Chip size="small" label="Temporary password" sx={{ bgcolor: "#FEF3C7" }} />
+                    )}
                     {u.Account_Status !== "approved" && (
                       <Chip
                         size="small"
@@ -260,11 +300,68 @@ export default function UsersCard({ fill = false }) {
                     }
                   />
                 )}
+
+                {/* Reset password - students and faculty (admins use Change password) */}
+                {u.Role !== "admin" && (
+                  <Button size="small" disabled={savingId !== null || resetting} onClick={() => setResetTarget(u)}
+                    sx={{ textTransform: "none", color: "#6B7280" }}>
+                    Reset password
+                  </Button>
+                )}
               </Box>
             );
           })}
         </Stack>
       )}
+
+      {/* Confirm the reset */}
+      <Dialog open={Boolean(resetTarget)} onClose={() => !resetting && setResetTarget(null)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700 }}>Reset password?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {resetTarget?.First_Name} {resetTarget?.Last_Name} will get a temporary password and be signed out
+            everywhere. Their current password stops working right away, and they'll choose a new one when
+            they log in.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setResetTarget(null)} disabled={resetting} sx={{ textTransform: "none" }}>
+            Cancel
+          </Button>
+          <Button variant="contained" onClick={resetPassword} disabled={resetting}
+            sx={{ textTransform: "none", bgcolor: "#0B3D2E", "&:hover": { bgcolor: "#0d4d38" } }}>
+            {resetting ? "Resetting..." : "Reset password"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* The temporary password - shown once, cleared when closed */}
+      <Dialog open={Boolean(resetResult)} onClose={() => setResetResult(null)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700 }}>Temporary password</DialogTitle>
+        <DialogContent>
+          <DialogContentText sx={{ mb: 2 }}>
+            Give this to {resetResult?.user.First_Name} {resetResult?.user.Last_Name} ({resetResult?.user.Email})
+            in person or by phone. It is shown only once.
+          </DialogContentText>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, bgcolor: "#F3F8F6", borderRadius: "12px", p: 1.5 }}>
+            <Typography sx={{ flex: 1, fontFamily: "monospace", fontSize: 20, fontWeight: 700, letterSpacing: 1, userSelect: "all", wordBreak: "break-all" }}>
+              {resetResult?.temporaryPassword}
+            </Typography>
+            <Button size="small" startIcon={<ContentCopyRoundedIcon />} onClick={copyPassword} sx={{ textTransform: "none", color: "#0B3D2E" }}>
+              Copy
+            </Button>
+          </Box>
+          <Typography variant="caption" sx={{ display: "block", mt: 1.5, color: "#6B7280" }}>
+            When they log in with it, they must choose their own password before using the app.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button variant="contained" onClick={() => setResetResult(null)}
+            sx={{ textTransform: "none", bgcolor: "#0B3D2E", "&:hover": { bgcolor: "#0d4d38" } }}>
+            Done
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Paper>
   );
 }

@@ -13,17 +13,20 @@
 // ROLE CHANGES: when a page loads, the current role is re-read from the backend
 //   (GET /api/auth/me). If an admin promoted/demoted this user, the saved role is
 //   updated and they are taken to the right dashboard - no new login needed.
+// TEMPORARY PASSWORD: after an admin reset, every page sends the user to
+//   /set-password until they choose their own password.
 // REUSABILITY: one component guards every protected page.
 // =============================================================================
 
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import api from "../api/axios";
-import { getSession, isLoggedIn, dashboardPathFor, updateSessionRole } from "./auth";
+import { getSession, isLoggedIn, dashboardPathFor, updateSessionRole, mustChangePassword, setMustChangePassword } from "./auth";
 
 export default function ProtectedRoute({ roles, children }) {
   const loggedIn = isLoggedIn();
   const [role, setRole] = useState(getSession().role);
+  const [needsPassword, setNeedsPassword] = useState(mustChangePassword());
 
   // Refresh the role once per page load (errors are handled by the API client:
   // an expired session logs out; a network problem keeps the saved role)
@@ -36,6 +39,8 @@ export default function ProtectedRoute({ roles, children }) {
         if (cancelled) return;
         updateSessionRole(res.data.role, res.data.firstName);
         setRole(res.data.role);
+        setMustChangePassword(res.data.mustChangePassword === true);
+        setNeedsPassword(res.data.mustChangePassword === true);
       })
       .catch(() => {});
     return () => {
@@ -45,6 +50,10 @@ export default function ProtectedRoute({ roles, children }) {
 
   if (!loggedIn) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (needsPassword) {
+    return <Navigate to="/set-password" replace />;
   }
 
   if (roles && !roles.includes(role)) {

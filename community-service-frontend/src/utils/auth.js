@@ -9,7 +9,7 @@
 //   isLoggedIn() treats an expired token as logged out.
 // =============================================================================
 
-const KEYS = ["token", "role", "userId", "firstName"];
+const KEYS = ["token", "role", "userId", "firstName", "mustChangePassword"];
 
 // Home page for each role, used after login and by ProtectedRoute
 const DASHBOARDS = {
@@ -21,12 +21,22 @@ const DASHBOARDS = {
 
 export const dashboardPathFor = (role) => DASHBOARDS[role] || "/welcome";
 
-// Save what the login API returned: { token, role, userId, firstName }
-export function saveSession({ token, role, userId, firstName }) {
+// Save what the login API returned: { token, role, userId, firstName, mustChangePassword }
+export function saveSession({ token, role, userId, firstName, mustChangePassword }) {
   localStorage.setItem("token", token);
   localStorage.setItem("role", role);
   localStorage.setItem("userId", String(userId));
   if (firstName) localStorage.setItem("firstName", firstName);
+  setMustChangePassword(mustChangePassword === true);
+}
+
+// An admin reset this account's password: until the person chooses their own,
+// every page sends them to /set-password (the backend refuses everything else
+// anyway - this only keeps the screens consistent).
+export const mustChangePassword = () => localStorage.getItem("mustChangePassword") === "true";
+export function setMustChangePassword(value) {
+  if (value) localStorage.setItem("mustChangePassword", "true");
+  else localStorage.removeItem("mustChangePassword");
 }
 
 // Update the saved role/name after the backend reports a change (GET /api/auth/me)

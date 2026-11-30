@@ -22,6 +22,9 @@ router.delete("/admins/:userId", auth, isAdmin, adminController.removeAdmin);
 // View all users
 router.get("/users", auth, isAdmin, adminController.getAllUsers);
 
+// Reset a student's or faculty member's password to a temporary one (A1)
+router.post("/users/:userId/reset-password", auth, isAdmin, adminController.resetUserPassword);
+
 // View all opportunities
 router.get("/opportunities", auth, isAdmin, adminController.getAllOpportunities);
 

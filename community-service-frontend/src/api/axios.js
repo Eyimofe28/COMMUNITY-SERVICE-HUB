@@ -6,13 +6,15 @@
 //   - the login token is attached to every request as "Authorization: Bearer <token>"
 //   - data is sent and received as JSON
 // ERROR HANDLING: if the backend says the session is no longer valid (401), the
-//   user is logged out and sent to the login page with an explanation.
+//   user is logged out and sent to the login page with an explanation. If the
+//   account is on a temporary password (403 PASSWORD_CHANGE_REQUIRED), the user
+//   is sent to the Set password page instead.
 //   getErrorMessage() turns any failed request into a readable message.
 // REUSABILITY: pages import `api` instead of repeating URLs and headers.
 // =============================================================================
 
 import axios from "axios";
-import { logout } from "../utils/auth";
+import { logout, setMustChangePassword } from "../utils/auth";
 
 // Backend address. Set REACT_APP_API_URL in community-service-frontend/.env
 // (e.g. on the school server); defaults to the local backend for development.
@@ -36,6 +38,13 @@ api.interceptors.response.use(
     const isLoginRequest = error.config?.url?.startsWith("/auth/login");
     if (error.response?.status === 401 && !isLoginRequest) {
       logout(error.response.data?.message || "Your session has expired. Please log in again.");
+    }
+    // An admin reset the password (e.g. in another tab): choose a new one first
+    if (error.response?.status === 403 && error.response.data?.code === "PASSWORD_CHANGE_REQUIRED") {
+      setMustChangePassword(true);
+      if (!window.location.pathname.endsWith("/set-password")) {
+        window.location.href = `${process.env.PUBLIC_URL}/set-password`;
+      }
     }
     return Promise.reject(error);
   }

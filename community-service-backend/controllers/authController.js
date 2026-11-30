@@ -157,7 +157,7 @@ exports.login = async (req, res) => {
 
     // ---- 2. Database: look the user up by normalized email ----
     const { rows } = await db.query(
-      'SELECT "User_ID", "First_Name", "Email", "Password_Hash", "Role", "Account_Status" FROM users WHERE "Email" = $1',
+      'SELECT "User_ID", "First_Name", "Email", "Password_Hash", "Role", "Account_Status", "Must_Change_Password" FROM users WHERE "Email" = $1',
       [normalizeEmail(email)]
     );
     const user = rows[0];
@@ -227,6 +227,8 @@ exports.login = async (req, res) => {
       userId: user.User_ID,
       firstName: user.First_Name,
       profile,
+      // An admin reset this password: the app asks for a new one before anything else
+      mustChangePassword: user.Must_Change_Password === true,
     });
 
   } catch (error) {
@@ -274,6 +276,7 @@ exports.me = async (req, res) => {
       lastName: req.user.info.Last_Name,
       email: req.user.info.Email,
       department,
+      mustChangePassword: req.user.mustChangePassword,
       // Settings page: "Member since" and who to contact to change details
       memberSince: req.user.info.Created_At,
       officeContact: await getOfficeContact(),
@@ -319,12 +322,13 @@ exports.changePassword = async (req, res) => {
     }
 
     // ---- 3. Database: store the new hash and the change time ----
+    // (and clear the "temporary password" flag an admin reset may have set)
     // The change time (rounded down to the second, from this server's clock -
     // the same clock that sets a token's issue time) makes authMiddleware reject
     // every token issued before it, signing out all other browsers.
     const changedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
     await db.query(
-      'UPDATE users SET "Password_Hash" = $1, "Password_Changed_At" = $2 WHERE "User_ID" = $3',
+      'UPDATE users SET "Password_Hash" = $1, "Password_Changed_At" = $2, "Must_Change_Password" = FALSE WHERE "User_ID" = $3',
       [await hashPassword(newPassword), changedAt, req.user.userId]
     );
 

@@ -1,5 +1,5 @@
 const db = require("../config/db");
-const { validatePassword, hashPassword } = require("../utils/passwordPolicy");
+const { validatePassword, hashPassword, generatePassword } = require("../utils/passwordPolicy");
 const { normalizeEmail, validateName, validateEmail } = require("../utils/validation");
 const { decideOpportunity, cancelApproved, cancellationReason } = require("./opportunityController");
 
@@ -119,7 +119,7 @@ exports.getAllUsers = async (req, res) => {
     try {
         const { rows } = await db.query(
             `SELECT u."User_ID", u."First_Name", u."Last_Name", u."Email", u."Role", u."Account_Status",
-                    u."Created_At", f."Approver", f."Faculty_Dept", s."Transfer_Status"
+                    u."Created_At", u."Must_Change_Password", f."Approver", f."Faculty_Dept", s."Transfer_Status"
              FROM users u
              LEFT JOIN faculty f ON f."User_ID" = u."User_ID"
              LEFT JOIN student s ON s."User_ID" = u."User_ID"
@@ -133,6 +133,59 @@ exports.getAllUsers = async (req, res) => {
     } catch (error) {
         console.error("Admin getAllUsers Error:", error);
         return res.status(500).json({ message: "Server error retrieving users." });
+    }
+};
+
+// Reset a student's or faculty member's password (A1). POST /admin/users/:userId/reset-password
+// For someone who forgot their password: the server makes a random temporary
+// password, shows it to the admin ONCE (it is never stored in plain text or
+// logged), and the person must choose their own at their next login (see
+// authMiddleware). Every browser they were logged in on is signed out.
+// Admin accounts are excluded, so one admin cannot take over another's account;
+// an admin uses Change password in Settings, or the server's make-admin script.
+exports.resetUserPassword = async (req, res) => {
+    try {
+        const userId = parseId(req.params.userId);
+        if (!userId) {
+            return res.status(400).json({ message: "Invalid user." });
+        }
+        if (userId === req.user.userId) {
+            return res.status(400).json({ message: "Use Change password in Settings for your own account." });
+        }
+
+        const { rows } = await db.query(
+            'SELECT "User_ID", "First_Name", "Last_Name", "Email", "Role" FROM users WHERE "User_ID" = $1',
+            [userId]
+        );
+        if (rows.length === 0) {
+            return res.status(404).json({ message: "User not found." });
+        }
+        const user = rows[0];
+        if (user.Role === "admin") {
+            return res.status(403).json({
+                message: "Admin passwords can't be reset here. The admin can use Change password in Settings, or the make-admin script on the server.",
+            });
+        }
+
+        const temporaryPassword = generatePassword();
+        // Same rule as a normal change: tokens issued before this second stop working
+        const changedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
+        await db.query(
+            `UPDATE users SET "Password_Hash" = $1, "Password_Changed_At" = $2, "Must_Change_Password" = TRUE
+             WHERE "User_ID" = $3`,
+            [await hashPassword(temporaryPassword), changedAt, userId]
+        );
+
+        // The temporary password must not be kept by a browser or proxy cache
+        res.set("Cache-Control", "no-store");
+        return res.status(200).json({
+            message: `Password reset for ${user.First_Name} ${user.Last_Name}. They will choose a new one when they log in.`,
+            temporaryPassword,
+            user: { userId: user.User_ID, firstName: user.First_Name, lastName: user.Last_Name, email: user.Email },
+        });
+    } catch (error) {
+        console.error("Reset Password Error:", error);
+        return res.status(500).json({ message: "Server error resetting the password." });
     }
 };
 

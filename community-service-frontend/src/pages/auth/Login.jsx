@@ -3,7 +3,8 @@
 // -----------------------------------------------------------------------------
 // Flow: user submits email + password -> POST /api/auth/login -> on success the
 // session (token, role, name) is saved with saveSession() and the user is sent
-// to their role's dashboard.
+// to their role's dashboard - or, after an admin reset their password, to the
+// Set password page (the temporary password is handed over in memory only).
 //
 // INPUT VALIDATION: empty fields are caught here before any request is sent;
 //   the backend validates again (the real check).
@@ -65,6 +66,10 @@ export default function Login() {
       // Save { token, role, userId, firstName }, then grow into the dashboard
       // (its light grey background) and open it
       saveSession(res.data);
+      if (res.data.mustChangePassword) {
+        navigate("/set-password", { state: { temporaryPassword: password } });
+        return;
+      }
       grow(submitRef.current, {
         from: "#0B3D2E",
         to: "#F5F5F7",

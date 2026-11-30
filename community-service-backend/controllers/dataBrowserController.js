@@ -39,6 +39,7 @@ const TABLES = [
             { key: "Account_Status", label: "Account status", sql: `u."Account_Status"` },
             { key: "Created_At", label: "Created", sql: `u."Created_At"`, type: "datetime" },
             { key: "Password_Changed_At", label: "Password changed", sql: `u."Password_Changed_At"`, type: "datetime" },
+            { key: "Must_Change_Password", label: "Temporary password", sql: `u."Must_Change_Password"`, type: "bool" },
         ],
     },
     {
