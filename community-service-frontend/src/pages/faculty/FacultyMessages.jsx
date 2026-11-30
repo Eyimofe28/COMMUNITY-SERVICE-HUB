@@ -5,6 +5,8 @@
 // their opportunities and every registered student can read them on the
 // student Announcements page. Students cannot reply.
 //
+// Phones (below 900px): the list first; tapping one shows its announcements
+// with a Back button (components/app/pageStyles listPane / detailPane).
 // Left: the faculty member's Approved and Pending opportunities (with search).
 // Right: the selected opportunity's announcements, oldest first, and the box
 // to post a new one (only enabled once the opportunity is approved).
@@ -17,6 +19,8 @@ import api, { getErrorMessage } from "../../api/axios";
 import { Box, Typography, TextField, Button, Divider } from "@mui/material";
 
 import AppLayout from "../../components/app/AppLayout";
+import { TWO_PANEL, listPane, detailPane } from "../../components/app/pageStyles";
+import BackToList from "../../components/app/BackToList";
 import SearchField from "../../components/SearchField";
 import LoadError from "../../components/LoadError";
 import { useFeedback } from "../../components/Feedback";
@@ -36,6 +40,8 @@ export default function FacultyMessages() {
   const feedback = useFeedback();
   // Text in the search box above the opportunity list (L1)
   const [search, setSearch] = useState("");
+  // Phones: true once an opportunity was picked (shows its announcements)
+  const [showingDetail, setShowingDetail] = useState(false);
 
   // The faculty member's opportunities that can have announcements
   const loadOpportunities = useCallback(() => {
@@ -97,17 +103,17 @@ export default function FacultyMessages() {
     <AppLayout active="messages">
 
       {/* MAIN CONTENT */}
-      <Box sx={{ flex: 1, bgcolor: "#fff", borderRadius: "30px", p: 4, display: "flex", gap: 3 }}>
+      <Box sx={TWO_PANEL}>
         {/* LEFT - opportunity list */}
         <Box
           sx={{
-            width: 330,
+            ...listPane(showingDetail),
             bgcolor: "#F0F9F5",
             borderRadius: "20px",
             px: 2,
             pt: 2,
-            height: "100%",
-            overflowY: "auto",
+            pb: { xs: 0.5, md: 0 },
+            overflowY: { md: "auto" },
           }}
         >
           <Typography variant="h6" sx={{ fontWeight: 700, mb: 1.5 }}>
@@ -132,7 +138,11 @@ export default function FacultyMessages() {
             visibleOpportunities.map((opp) => (
               <Box
                 key={opp.Opportunity_ID}
-                onClick={() => handleSelect(opp)}
+                onClick={() => {
+                  handleSelect(opp);
+                  setShowingDetail(true);
+                  window.scrollTo(0, 0);
+                }}
                 sx={{
                   p: 2,
                   mb: 1.5,
@@ -153,7 +163,8 @@ export default function FacultyMessages() {
         </Box>
 
         {/* RIGHT - announcements */}
-        <Box sx={{ flex: 1, display: "flex", flexDirection: "column" }}>
+        <Box sx={detailPane(showingDetail)}>
+          <BackToList onClick={() => setShowingDetail(false)} />
           <Typography variant="h6" sx={{ fontWeight: 700 }}>
             Announcements{selectedOpp ? ` - ${selectedOpp.Title}` : ""}
           </Typography>
@@ -165,7 +176,7 @@ export default function FacultyMessages() {
 
           <Divider sx={{ my: 2 }} />
 
-          <Box sx={{ flex: 1, overflowY: "auto", pr: 1 }}>
+          <Box sx={{ flex: { md: 1 }, minHeight: { md: 0 }, overflowY: { md: "auto" }, pr: { md: 1 } }}>
             {!selectedOpp ? (
               <Typography sx={{ color: "#9CA3AF" }}>
                 Select an opportunity to see and post its announcements.
@@ -200,7 +211,7 @@ export default function FacultyMessages() {
 
           {/* POST BOX */}
           {selectedOpp && (
-            <Box sx={{ display: "flex", gap: 2, mt: 2 }}>
+            <Box sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, gap: { xs: 1.5, sm: 2 }, mt: 2 }}>
               <TextField
                 fullWidth
                 disabled={!canPost || posting}
@@ -223,6 +234,7 @@ export default function FacultyMessages() {
                 sx={{
                   bgcolor: "#0B3D2E",
                   px: 4,
+                  py: { xs: 1.2, sm: 0 },
                   borderRadius: "12px",
                   textTransform: "none",
                   fontWeight: 600,

@@ -6,6 +6,8 @@
 //
 // Left: the opportunities the student is registered for (with search).
 // Right: the selected opportunity's announcements, oldest first.
+// Phones (below 900px): the list first; tapping one shows its announcements
+// with a Back button (components/app/pageStyles listPane / detailPane).
 //
 // API: GET /opportunity/my-registrations, GET /communication/:opportunityId
 // =============================================================================
@@ -15,6 +17,8 @@ import api, { getErrorMessage } from "../../api/axios";
 import { Box, Paper, Typography, Divider, CircularProgress } from "@mui/material";
 
 import AppLayout from "../../components/app/AppLayout";
+import { TWO_PANEL, listPane, detailPane } from "../../components/app/pageStyles";
+import BackToList from "../../components/app/BackToList";
 import SearchField from "../../components/SearchField";
 import LoadError from "../../components/LoadError";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
@@ -31,6 +35,8 @@ export default function StudentMessages() {
   const [announcementsError, setAnnouncementsError] = useState("");
   // Text in the search box above the opportunity list (L1)
   const [search, setSearch] = useState("");
+  // Phones: true once an opportunity was picked (shows its announcements)
+  const [showingDetail, setShowingDetail] = useState(false);
 
   // Opportunities the student is registered for
   const loadRegistrations = useCallback(() => {
@@ -74,17 +80,17 @@ export default function StudentMessages() {
     <AppLayout active="messages">
 
       {/* MAIN AREA */}
-      <Box sx={{ flex: 1, bgcolor: "#fff", borderRadius: "30px", p: 4, display: "flex", gap: 3 }}>
+      <Box sx={TWO_PANEL}>
         {/* LEFT - registered opportunities */}
         <Box
           sx={{
-            width: 330,
+            ...listPane(showingDetail),
             bgcolor: "#F0F9F5",
             borderRadius: "20px",
             px: 2,
             pt: 2,
-            height: "100%",
-            overflowY: "auto",
+            pb: { xs: 0.5, md: 0 },
+            overflowY: { md: "auto" },
           }}
         >
           <Typography variant="h6" sx={{ fontWeight: 700, mb: 1.5 }}>
@@ -109,7 +115,11 @@ export default function StudentMessages() {
             visibleRegistrations.map((opp) => (
               <Box
                 key={opp.Opportunity_ID}
-                onClick={() => setActiveOpportunity(opp.Opportunity_ID)}
+                onClick={() => {
+                  setActiveOpportunity(opp.Opportunity_ID);
+                  setShowingDetail(true);
+                  window.scrollTo(0, 0);
+                }}
                 sx={{
                   p: 2,
                   mb: 1.5,
@@ -130,7 +140,8 @@ export default function StudentMessages() {
         </Box>
 
         {/* RIGHT - announcements */}
-        <Box sx={{ flex: 1, display: "flex", flexDirection: "column" }}>
+        <Box sx={detailPane(showingDetail)}>
+          <BackToList onClick={() => setShowingDetail(false)} />
           <Typography variant="h6" sx={{ fontWeight: 700 }}>
             Announcements{selectedOpp ? ` - ${selectedOpp.Title}` : ""}
           </Typography>
@@ -140,7 +151,7 @@ export default function StudentMessages() {
 
           <Divider sx={{ my: 2 }} />
 
-          <Box sx={{ flex: 1, overflowY: "auto", pr: 1 }}>
+          <Box sx={{ flex: { md: 1 }, minHeight: { md: 0 }, overflowY: { md: "auto" }, pr: { md: 1 } }}>
             {!activeOpportunity ? (
               <Typography sx={{ color: "#9CA3AF" }}>
                 Select an opportunity on the left to see its announcements.
@@ -155,7 +166,7 @@ export default function StudentMessages() {
               <Typography sx={{ color: "#9CA3AF" }}>No announcements yet. Check back soon!</Typography>
             ) : (
               announcements.map((msg) => (
-                <Box key={msg.id} sx={{ mb: 3, maxWidth: "65%" }}>
+                <Box key={msg.id} sx={{ mb: 3, maxWidth: { xs: "100%", md: "65%" } }}>
                   <Paper sx={{ p: 2, borderRadius: "14px", bgcolor: "#E5E7EB", whiteSpace: "pre-wrap" }}>
                     <Typography sx={{ fontSize: 14 }}>{msg.message}</Typography>
                   </Paper>

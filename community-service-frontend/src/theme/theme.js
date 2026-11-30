@@ -1,6 +1,8 @@
-import { createTheme } from "@mui/material/styles";
+import { createTheme, responsiveFontSizes } from "@mui/material/styles";
 
-const theme = createTheme({
+// responsiveFontSizes: headings (h1-h6) shrink on smaller screens; unchanged
+// at 1200px and wider
+const theme = responsiveFontSizes(createTheme({
   palette: {
     primary: {
       main: "#0B3D2E",   // deep MVSU green
@@ -18,6 +20,6 @@ const theme = createTheme({
   shape: {
     borderRadius: 16,
   }
-});
+}));
 
 export default theme;

@@ -94,8 +94,12 @@ function TabBar({ items, active, go }) {
       sx={{
         display: { xs: "flex", md: "none" },
         position: "fixed",
-        left: 8,
-        right: 8,
+        // Full width on phones; a centred 560px bar on tablets
+        left: 0,
+        right: 0,
+        mx: "auto",
+        width: "calc(100% - 16px)",
+        maxWidth: 560,
         bottom: "calc(8px + env(safe-area-inset-bottom))",
         height: TAB_BAR_HEIGHT,
         bgcolor: GREEN,

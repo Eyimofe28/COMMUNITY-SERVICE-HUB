@@ -20,6 +20,7 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogActions from "@mui/material/DialogActions";
 import TextField from "@mui/material/TextField";
 import AppLayout from "../../components/app/AppLayout";
+import { PANEL, HEADER, SEARCH_WIDTH, BANNER, BANNER_ART, SCROLL_AREA, SCROLLABLE_TABS } from "../../components/app/pageStyles";
 import { formatDate, formatTimeRange, hasStarted } from "../../utils/dates";
 import { getErrorMessage } from "../../api/axios";
 import SearchField from "../../components/SearchField";
@@ -166,43 +167,27 @@ export default function ApproverDashboard() {
     <AppLayout active="approvals">
 
       {/* MAIN CONTENT AREA - same white rounded panel as the faculty and student pages */}
-      <Box
-        sx={{
-          flex: 1,
-          minWidth: 0,
-          bgcolor: "#fff",
-          borderRadius: "30px",
-          p: 3.5,
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-        }}
-      >
-
+      <Box sx={PANEL}>
         {/* HEADER */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>
+        <Box sx={{ ...HEADER, mb: 0 }}>
           <Typography variant="h4" sx={{ fontWeight: 700 }}>
             Approvals
           </Typography>
-          <SearchField value={search} onChange={setSearch} placeholder="Search opportunities" />
+          <SearchField value={search} onChange={setSearch} placeholder="Search opportunities" width={SEARCH_WIDTH} />
         </Box>
 
         {/* HELLO BANNER */}
         <Paper
           sx={{
-            mt: 3,
-            p: 4,
-            borderRadius: "20px",
+            ...BANNER,
+            mt: { xs: 2, md: 3 },
+            mb: 0,
             bgcolor: "#E8F5E9",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
             boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
-            flexShrink: 0,
           }}
         >
           <Box>
-            <Typography sx={{ fontSize: "28px", fontWeight: "800" }}>
+            <Typography sx={{ fontSize: { xs: "24px", md: "28px" }, fontWeight: "800" }}>
               Hello, {firstName}!
             </Typography>
             <Typography sx={{ color: "#4B5563", mt: 1 }}>
@@ -211,7 +196,7 @@ export default function ApproverDashboard() {
           </Box>
 
           {/* Approval badge: a built-in icon in the site greens (no outside image) */}
-          <Avatar sx={{ width: 96, height: 96, bgcolor: "#D1FAE5" }} aria-label="Approvals">
+          <Avatar sx={{ ...BANNER_ART, bgcolor: "#D1FAE5" }} aria-label="Approvals">
             <FactCheckRoundedIcon sx={{ fontSize: 52, color: "#0B3D2E" }} />
           </Avatar>
         </Paper>
@@ -224,7 +209,8 @@ export default function ApproverDashboard() {
         <Tabs
           value={tab}
           onChange={(e, v) => setTab(v)}
-          sx={{ mt: 4, flexShrink: 0 }}
+          sx={{ mt: { xs: 2, md: 4 }, flexShrink: 0 }}
+          {...SCROLLABLE_TABS}
           textColor="primary"
           indicatorColor="primary"
           bgcolor="#144C3A"
@@ -239,7 +225,7 @@ export default function ApproverDashboard() {
         <Divider sx={{ mb: 3, flexShrink: 0 }} />
         
         {/* SCROLLABLE TAB CONTENT CONTAINER */}
-        <Box sx={{ flex: 1, overflow: "auto", pr: 2, pb: 5.5 }}>
+        <Box sx={{ ...SCROLL_AREA, pr: { md: 2 }, pt: 0, pb: { md: 5.5 } }}>
           {/* TAB CONTENT */}
           {tab === 0 && (
             <>
@@ -256,15 +242,15 @@ export default function ApproverDashboard() {
                   <Paper
                     key={o.Opportunity_ID}
                     sx={{
-                      p: 3,
-                      mb: 3,
+                      p: { xs: 2, sm: 3 },
+                      mb: { xs: 2, sm: 3 },
                       borderRadius: "20px",
                       boxShadow: "0 4px 20px rgba(0,0,0,0.06)",
                     }}
                   >
                     {/* TITLE + ICON */}
-                    <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-                      <Box sx={{ display: "flex", gap: 2 }}>
+                    <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 1.5 }}>
+                      <Box sx={{ display: "flex", gap: { xs: 1.5, sm: 2 }, minWidth: 0, flex: "1 1 240px" }}>
                         <Box
                           sx={{
                             width: 50,
@@ -274,12 +260,13 @@ export default function ApproverDashboard() {
                             display: "flex",
                             justifyContent: "center",
                             alignItems: "center",
+                            flexShrink: 0,
                           }}
                         >
                           <OpportunityTypeIcon type={o.Type} />
                         </Box>
 
-                        <Box>
+                        <Box sx={{ minWidth: 0 }}>
                           <Typography sx={{ fontWeight: 700, fontSize: "18px" }}>
                             {o.Title}
                           </Typography>
@@ -357,15 +344,15 @@ export default function ApproverDashboard() {
                   <Paper
                     key={o.Opportunity_ID}
                     sx={{
-                      p: 3,
-                      mb: 3,
+                      p: { xs: 2, sm: 3 },
+                      mb: { xs: 2, sm: 3 },
                       borderRadius: "20px",
                       boxShadow: "0 4px 20px rgba(0,0,0,0.06)",
                     }}
                   >
                     {/* TITLE + ICON */}
-                    <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-                      <Box sx={{ display: "flex", gap: 2 }}>
+                    <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 1.5 }}>
+                      <Box sx={{ display: "flex", gap: { xs: 1.5, sm: 2 }, minWidth: 0, flex: "1 1 240px" }}>
                         <Box
                           sx={{
                             width: 50,
@@ -375,12 +362,13 @@ export default function ApproverDashboard() {
                             display: "flex",
                             justifyContent: "center",
                             alignItems: "center",
+                            flexShrink: 0,
                           }}
                         >
                           <OpportunityTypeIcon type={o.Type} />
                         </Box>
 
-                        <Box>
+                        <Box sx={{ minWidth: 0 }}>
                           <Typography sx={{ fontWeight: 700, fontSize: "18px" }}>
                             {o.Title}
                           </Typography>
@@ -405,7 +393,7 @@ export default function ApproverDashboard() {
                     <Typography>{o.Description}</Typography>
 
                     {/* Undo: only while nobody has registered and before the start */}
-                    <Box sx={{ mt: 2, display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 2 }}>
+                    <Box sx={{ mt: 2, display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 2 }}>
                       {hasStarted(o.Date, o.Start_Time) ? null : (o.Registered_Count ?? 0) === 0 ? (
                         <Button
                           variant="outlined"
@@ -442,14 +430,14 @@ export default function ApproverDashboard() {
                   <Paper
                     key={o.Opportunity_ID}
                     sx={{
-                      p: 3,
-                      mb: 3,
+                      p: { xs: 2, sm: 3 },
+                      mb: { xs: 2, sm: 3 },
                       borderRadius: "20px",
                       boxShadow: "0 4px 20px rgba(0,0,0,0.06)",
                     }}
                   >
-                    <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-                      <Box sx={{ display: "flex", gap: 2 }}>
+                    <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 1.5 }}>
+                      <Box sx={{ display: "flex", gap: { xs: 1.5, sm: 2 }, minWidth: 0, flex: "1 1 240px" }}>
                         <Box
                           sx={{
                             width: 50,
@@ -459,12 +447,13 @@ export default function ApproverDashboard() {
                             display: "flex",
                             justifyContent: "center",
                             alignItems: "center",
+                            flexShrink: 0,
                           }}
                         >
                           <OpportunityTypeIcon type={o.Type} />
                         </Box>
 
-                        <Box>
+                        <Box sx={{ minWidth: 0 }}>
                           <Typography sx={{ fontWeight: 700, fontSize: "18px" }}>
                             {o.Title}
                           </Typography>

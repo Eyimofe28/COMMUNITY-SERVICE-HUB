@@ -33,6 +33,8 @@ import {
 import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
 
 import AppLayout from "../../components/app/AppLayout";
+import { TWO_PANEL, listPane, detailPane } from "../../components/app/pageStyles";
+import BackToList from "../../components/app/BackToList";
 import { formatDate } from "../../utils/dates";
 import SearchField from "../../components/SearchField";
 import LoadError from "../../components/LoadError";
@@ -71,6 +73,8 @@ export default function FacultyAttendance() {
   const [opps, setOpps] = useState([]);
   const [loadingOpps, setLoadingOpps] = useState(true);
   const [selectedOppId, setSelectedOppId] = useState(null);
+  // Phones (below 900px): the list first; true once an opportunity was tapped
+  const [showingDetail, setShowingDetail] = useState(false);
   // Text in the search box above the opportunity list (L1)
   const [search, setSearch] = useState("");
 
@@ -236,29 +240,15 @@ export default function FacultyAttendance() {
     // AppLayout: window-height frame on desktop (each panel scrolls its own list)
     <AppLayout active="attendance">
 
-      <Box
-        sx={{
-          flex: 1,
-          borderRadius: "30px",
-          bgcolor: "#ffffff",
-          p: 4,
-          display: "flex",
-          gap: 3,
-          minHeight: 0,
-          overflow: "hidden",
-        }}
-      >
+      <Box sx={TWO_PANEL}>
         {/* LEFT: Opportunity list */}
         <Paper
           elevation={0}
           sx={{
-            width: "30%",
+            ...listPane(showingDetail, "30%"),
             borderRadius: "20px",
-            p: 2.5,
+            p: { xs: 2, md: 2.5 },
             bgcolor: "#F9FAFB",
-            display: "flex",
-            flexDirection: "column",
-            minHeight: 0,
           }}
         >
           <Typography sx={{ fontWeight: 700, mb: 2 }}>Your Opportunities</Typography>
@@ -285,12 +275,16 @@ export default function FacultyAttendance() {
             </Typography>
           ) : (
             // Only this list scrolls; the heading and search stay put
-            <List sx={{ flex: 1, minHeight: 0, overflowY: "auto", pr: 0.5, py: 0 }}>
+            <List sx={{ flex: { md: 1 }, minHeight: { md: 0 }, overflowY: { md: "auto" }, pr: 0.5, py: 0 }}>
               {visibleOpps.map((opp) => (
                 <ListItemButton
                   key={opp.Opportunity_ID}
                   selected={selectedOppId === opp.Opportunity_ID}
-                  onClick={() => setSelectedOppId(opp.Opportunity_ID)}
+                  onClick={() => {
+                    setSelectedOppId(opp.Opportunity_ID);
+                    setShowingDetail(true);
+                    window.scrollTo(0, 0);
+                  }}
                   sx={{
                     mb: 1,
                     borderRadius: "14px",
@@ -314,15 +308,13 @@ export default function FacultyAttendance() {
         <Paper
           elevation={0}
           sx={{
-            flex: 1,
+            ...detailPane(showingDetail),
             borderRadius: "20px",
             // Same layout as the Announcements page: heading, approver note, divider
             p: 0,
-            display: "flex",
-            flexDirection: "column",
-            minHeight: 0,
           }}
         >
+          <BackToList onClick={() => setShowingDetail(false)} />
           <Typography variant="h6" sx={{ fontWeight: 700 }}>
             Attendance & Registrations{selectedOpp ? ` - ${selectedOpp.Title}` : ""}
           </Typography>
@@ -360,7 +352,7 @@ export default function FacultyAttendance() {
             </Typography>
           ) : (
             <>
-              <Stack spacing={2} sx={{ flex: 1, overflowY: "auto", pr: 1 }}>
+              <Stack spacing={2} sx={{ flex: { md: 1 }, minHeight: { md: 0 }, overflowY: { md: "auto" }, pr: { md: 1 } }}>
                 {students.map((stu) => {
                   const entry = attendanceMap[stu.Student_ID] || {
                     attended: false,
@@ -375,27 +367,30 @@ export default function FacultyAttendance() {
                         p: 2,
                         borderRadius: "16px",
                         display: "flex",
+                        flexWrap: { xs: "wrap", sm: "nowrap" },
                         alignItems: "center",
                         justifyContent: "space-between",
+                        columnGap: 2,
+                        rowGap: 1,
                         bgcolor: "#F9FAFB",
                       }}
                     >
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0 }}>
                         <PersonRoundedIcon sx={{ color: "#0B3D2E" }} />
-                        <Box>
+                        <Box sx={{ minWidth: 0 }}>
                           <Typography sx={{ fontWeight: 600 }}>
                             {stu.First_Name} {stu.Last_Name}
                           </Typography>
                           <Typography
                             variant="body2"
-                            sx={{ color: "#6B7280" }}
+                            sx={{ color: "#6B7280", overflowWrap: "anywhere" }}
                           >
                             {stu.Email}
                           </Typography>
                         </Box>
                       </Box>
 
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 2, width: { xs: "100%", sm: "auto" }, justifyContent: "space-between" }}>
                         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
                           <Checkbox
                             checked={entry.attended}
@@ -421,7 +416,7 @@ export default function FacultyAttendance() {
                               e.target.value
                             )
                           }
-                          sx={{ width: 150 }}
+                          sx={{ width: { xs: 140, sm: 150 } }}
                           slotProps={{ htmlInput: { min: 0.5, max: maxHours, step: 0.5 } }}
                         />
                       </Box>
@@ -434,7 +429,7 @@ export default function FacultyAttendance() {
               <Box sx={{ textAlign: "right", mt: 3 }}>
                 <Button
                   variant="contained"
-                  sx={{ bgcolor: "#0B3D2E", px: 4 }}
+                  sx={{ bgcolor: "#0B3D2E", px: 4, width: { xs: "100%", sm: "auto" }, py: { xs: 1.2, sm: 0.75 } }}
                   disabled={saving || !canEdit || invalidHours}
                   onClick={() => setOpenConfirm(true)}
                 >

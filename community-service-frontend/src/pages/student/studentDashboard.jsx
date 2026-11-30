@@ -18,6 +18,7 @@ import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
 // adjust this import path to where you put greetings.jpg
 import greetingsImg from "./greetings.png";
 import AppLayout from "../../components/app/AppLayout";
+import { PANEL, HEADER, SEARCH_WIDTH, BANNER, BANNER_ART, SCROLL_AREA, CARD_ROW, CARD_TITLE, CARD_META, CARD_BUTTON } from "../../components/app/pageStyles";
 
 import Modal from "@mui/material/Modal";
 import { formatDate, formatTimeRange, formatHours } from "../../utils/dates";
@@ -134,7 +135,8 @@ export default function StudentDashboard() {
             top: "50%",
             left: "50%",
             transform: "translate(-50%, -50%)",
-            width: 400,
+            width: { xs: "calc(100% - 32px)", sm: 400 },
+            boxSizing: "border-box",
             bgcolor: "#ffffff",
             borderRadius: "20px",
             p: 4,
@@ -171,48 +173,20 @@ export default function StudentDashboard() {
 
       {/* RIGHT: Main content - header, greeting and section title stay put;
           only the opportunity list scrolls (same layout as Service Progress) */}
-      <Box
-        sx={{
-          flex: 1,
-          borderRadius: "30px",
-          bgcolor: "#ffffff",
-          p: 3.5,
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-        }}
-      >
+      <Box sx={PANEL}>
         {/* Top row: greeting + search */}
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            mb: 3,
-            alignItems: "center",
-            flexShrink: 0,
-          }}
-        >
+        <Box sx={HEADER}>
           <Typography variant="h5" sx={{ fontWeight: 700, color: "#111827" }}>
             Dashboard
           </Typography>
 
-          <SearchField value={search} onChange={setSearch} placeholder="Search opportunities" />
+          <SearchField value={search} onChange={setSearch} placeholder="Search opportunities" width={SEARCH_WIDTH} />
         </Box>
 
         {/* Greeting card */}
         <Paper
           elevation={0}
-          sx={{
-            borderRadius: "24px",
-            bgcolor: "#F0F9F5",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            px: 4,
-            py: 3,
-            mb: 4,
-            flexShrink: 0,
-          }}
+          sx={BANNER}
         >
           <Box>
             <Typography
@@ -226,23 +200,7 @@ export default function StudentDashboard() {
             </Typography>
           </Box>
 
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 2,
-            }}
-          >
-            <Avatar
-              src={greetingsImg}
-              alt="greetings"
-              sx={{
-                width: 96,
-                height: 96,
-                bgcolor: "#D1FAE5",
-              }}
-            />
-          </Box>
+          <Avatar src={greetingsImg} alt="greetings" sx={{ ...BANNER_ART, bgcolor: "#D1FAE5" }} />
         </Paper>
 
         {/* Section title */}
@@ -254,7 +212,7 @@ export default function StudentDashboard() {
         </Typography>
 
         {/* SCROLL AREA: only the list moves */}
-        <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", pr: 1, pt: 1 }}>
+        <Box sx={SCROLL_AREA}>
         {loading ? (
           <Box
             sx={{
@@ -300,7 +258,7 @@ export default function StudentDashboard() {
                   borderRadius: "22px",
                   bgcolor: "#FFFFFF",
                   mb: 2,
-                  p: 2.5,
+                  p: { xs: 2, sm: 2.5 },
                   boxShadow: "0 10px 30px rgba(15, 68, 52, 0.06)",
                   cursor: "pointer",
                   "&:hover": {
@@ -313,16 +271,9 @@ export default function StudentDashboard() {
                   setExpandedId(isExpanded ? null : id)
                 }
               >
-                <Box
-                  sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 2,
-                  }}
-                >
+                <Box sx={CARD_ROW}>
                   {/* left icon + basic info */}
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 2.5 }}>
+                  <Box sx={CARD_TITLE}>
                     <Box
                       sx={{
                         width: 48,
@@ -332,12 +283,13 @@ export default function StudentDashboard() {
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
+                        flexShrink: 0,
                       }}
                     >
                       <OpportunityTypeIcon type={opp.Type} />
                     </Box>
 
-                    <Box>
+                    <Box sx={{ minWidth: 0 }}>
                       <Typography
                         sx={{ fontWeight: 700, color: "#111827", mb: 0.3 }}
                       >
@@ -353,7 +305,7 @@ export default function StudentDashboard() {
                   </Box>
 
                   {/* middle: duration + time */}
-                  <Box sx={{ textAlign: "right", mr: 2 }}>
+                  <Box sx={{ ...CARD_META, mr: { sm: 2 } }}>
                     {opp.Duration && (
                       <Typography
                         variant="body2"
@@ -386,6 +338,7 @@ export default function StudentDashboard() {
                     variant={opp._registered ? "outlined" : "contained"}
                     disabled={opp._registered || isFull || registeringId === id}
                     sx={{
+                      ...CARD_BUTTON,
                       borderRadius: "999px",
                       px: 3,
                       py: 1,
