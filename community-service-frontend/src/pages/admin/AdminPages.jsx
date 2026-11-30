@@ -13,8 +13,8 @@ import OpportunitiesOverviewCard from "../../components/OpportunitiesOverviewCar
 
 export function AdminAccounts() {
   return (
-    <AdminLayout active="accounts" title="Accounts" subtitle="Approve new student and faculty accounts">
-      <AccountApprovalCard />
+    <AdminLayout fill active="accounts" title="Accounts" subtitle="Approve new student and faculty accounts">
+      <AccountApprovalCard fill />
     </AdminLayout>
   );
 }
