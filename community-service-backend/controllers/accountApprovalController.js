@@ -30,7 +30,9 @@ const {
     getMaxCapacity,
     isValidMaxCapacity,
     MAX_CAPACITY_CEILING,
+    getSemesterBounds,
 } = require("../utils/settings");
+const { isValidBounds, buildTerms, MONTHS } = require("../utils/semesters");
 
 const STATUSES = ["pending", "declined"];
 
@@ -316,5 +318,47 @@ exports.updateMaxCapacity = async (req, res) => {
     } catch (error) {
         console.error("Update Max Capacity Error:", error);
         return res.status(500).json({ message: "Server error saving the student limit." });
+    }
+};
+
+// -----------------------------------------------------------------------------
+// Semester months for the statistics dashboard (migration 011)
+// -----------------------------------------------------------------------------
+// The terms as the admin page shows them: Spring January - May, ...
+const describeTerms = (bounds) =>
+    buildTerms(bounds).map((t) => ({ key: t.key, label: t.label, from: MONTHS[t.startMonth - 1], to: MONTHS[t.endMonth - 1] }));
+
+// GET /api/admin/settings/semesters -> { springEndMonth, summerEndMonth, terms }
+exports.getSemesterSettings = async (req, res) => {
+    try {
+        const bounds = await getSemesterBounds();
+        return res.status(200).json({ ...bounds, terms: describeTerms(bounds) });
+    } catch (error) {
+        console.error("Get Semesters Error:", error);
+        return res.status(500).json({ message: "Server error retrieving the semester dates." });
+    }
+};
+
+// PUT /api/admin/settings/semesters   Body: { springEndMonth, summerEndMonth } (1-12)
+// Spring always starts in January and Fall always ends in December; every
+// term must have at least one month.
+exports.updateSemesters = async (req, res) => {
+    try {
+        const { springEndMonth, summerEndMonth } = req.body || {};
+        const bounds = { springEndMonth, summerEndMonth };
+        if (!isValidBounds(bounds)) {
+            return res.status(400).json({
+                message: "Spring must end before Summer ends, and Summer must end by November, so every term has at least one month.",
+            });
+        }
+        await setSetting("semester_bounds", `${springEndMonth},${summerEndMonth}`);
+        return res.status(200).json({
+            message: "Semester dates saved. The dashboard now groups opportunities by these months.",
+            ...bounds,
+            terms: describeTerms(bounds),
+        });
+    } catch (error) {
+        console.error("Update Semesters Error:", error);
+        return res.status(500).json({ message: "Server error saving the semester dates." });
     }
 };

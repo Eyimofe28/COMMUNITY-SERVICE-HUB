@@ -28,8 +28,8 @@
 // =============================================================================
 
 const db = require("../config/db");
-const { parsePeriod, previousPeriod, currentPeriod, periodOf, sortPeriodsNewestFirst, ALL_TIME } = require("../utils/semesters");
-const { getRequiredHours } = require("../utils/settings");
+const { parsePeriod, previousPeriod, currentPeriod, periodOf, sortPeriodsNewestFirst, buildTerms, ALL_TIME } = require("../utils/semesters");
+const { getRequiredHours, getSemesterBounds } = require("../utils/settings");
 const { wilson, newcombe, bootstrap, median: medianOf, pooledRate } = require("../utils/confidence");
 
 const SMALL_GROUP = 5;
@@ -255,13 +255,14 @@ async function engagementFor(period) {
 
 // The periods the dropdown offers: every semester with an opportunity, the
 // current semester, newest first, then "All time"
-async function availablePeriods() {
+async function availablePeriods(terms) {
     const { rows } = await db.query(
         `SELECT DISTINCT to_char("Date", 'YYYY-MM-DD') AS date FROM opportunity WHERE "Approval_Status" IN ('Approved', 'Cancelled')`
     );
-    const byKey = new Map([[currentPeriod().key, currentPeriod()]]);
+    const current = currentPeriod(terms);
+    const byKey = new Map([[current.key, current]]);
     for (const r of rows) {
-        const p = periodOf(r.date);
+        const p = periodOf(r.date, terms);
         byKey.set(p.key, p);
     }
     return [...sortPeriodsNewestFirst([...byKey.values()]), ALL_TIME].map((p) => ({ key: p.key, label: p.label }));
@@ -269,11 +270,13 @@ async function availablePeriods() {
 
 exports.getStatistics = async (req, res) => {
     try {
-        const period = req.query.period ? parsePeriod(req.query.period) : currentPeriod();
+        // Semester months as set by the admin (Settings page)
+        const terms = buildTerms(await getSemesterBounds());
+        const period = req.query.period ? parsePeriod(req.query.period, terms) : currentPeriod(terms);
         if (!period) {
             return res.status(400).json({ message: 'Period must be like "fall-2026", "spring-2027" or "all".' });
         }
-        const previous = previousPeriod(period);
+        const previous = previousPeriod(period, terms);
 
         const [totals, previousTotals, opportunities, byType, trend, engagement, periods] = await Promise.all([
             totalsFor(period),
@@ -282,7 +285,7 @@ exports.getStatistics = async (req, res) => {
             byTypeFor(period),
             trendFor(period),
             engagementFor(period),
-            availablePeriods(),
+            availablePeriods(terms),
         ]);
 
         // Attendance-rate change vs the previous semester, in percentage points

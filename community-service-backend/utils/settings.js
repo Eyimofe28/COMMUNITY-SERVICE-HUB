@@ -8,6 +8,9 @@
 //       "true" = new accounts of that role wait for an admin's approval
 //   office_contact
 //       who users are told to contact in the approval messages
+//   semester_bounds
+//       "springEnd,summerEnd" months (default "5,7"): how the statistics
+//       dashboard splits the year into Spring / Summer / Fall (migration 011)
 //   max_capacity
 //       most students one opportunity can take (migration 010); "Max students"
 //       left empty on the form stores this number
@@ -28,6 +31,7 @@ const DEFAULTS = {
     required_hours_standard: "60",
     required_hours_transfer: "40",
     max_capacity: "150",
+    semester_bounds: "5,7",
 };
 
 // Highest maximum an admin can choose (the Capacity column's CHECK, migration 004)
@@ -65,6 +69,12 @@ async function getApprovalSettings() {
 }
 
 const getOfficeContact = () => getSetting("office_contact");
+
+// Semester boundaries: { springEndMonth, summerEndMonth }
+async function getSemesterBounds(runner = db) {
+    const [springEndMonth, summerEndMonth] = String(await getSetting("semester_bounds", runner)).split(",").map(Number);
+    return { springEndMonth, summerEndMonth };
+}
 
 // Most students one opportunity can take
 const getMaxCapacity = async (runner = db) => Number(await getSetting("max_capacity", runner));
@@ -106,4 +116,5 @@ module.exports = {
     getMaxCapacity,
     isValidMaxCapacity,
     MAX_CAPACITY_CEILING,
+    getSemesterBounds,
 };

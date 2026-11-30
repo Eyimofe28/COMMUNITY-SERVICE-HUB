@@ -132,7 +132,7 @@ before(async () => {
     // Remember the approval switches so they can be restored, then switch them off
     // Approval switches and the hours requirement are changed by tests; restore them afterwards
     savedSettings = (await db.query(
-        `SELECT "Key", "Value" FROM app_settings WHERE "Key" LIKE 'require_approval_%' OR "Key" LIKE 'required_hours_%' OR "Key" = 'max_capacity'`
+        `SELECT "Key", "Value" FROM app_settings WHERE "Key" LIKE 'require_approval_%' OR "Key" LIKE 'required_hours_%' OR "Key" IN ('max_capacity', 'semester_bounds')`
     )).rows;
     await db.query(`UPDATE app_settings SET "Value" = 'false' WHERE "Key" LIKE 'require_approval_%'`);
 
@@ -953,6 +953,27 @@ describe("Statistics dashboard", () => {
         assert.equal((await stats("fall-2001", u.faculty1.token)).status, 403);
         assert.equal((await stats("winter-2001")).status, 400);
         assert.equal((await api("GET", "/admin/statistics", { token: u.admin.token })).status, 200, "defaults to the current semester");
+    });
+
+    test("admins choose the semester months and the dashboard regroups", async () => {
+        const put = (body, token = u.admin.token) => api("PUT", "/admin/settings/semesters", { token, body });
+        assert.equal((await put({ springEndMonth: 9, summerEndMonth: 10 }, u.faculty1.token)).status, 403);
+        for (const bad of [{ springEndMonth: 7, summerEndMonth: 7 }, { springEndMonth: 5, summerEndMonth: 12 }, { springEndMonth: "5", summerEndMonth: 7 }]) {
+            assert.equal((await put(bad)).status, 400, JSON.stringify(bad));
+        }
+
+        // Spring Jan-Sep, Summer Oct, Fall Nov-Dec: A (Sep 10) is now Spring, B (Oct 5) Summer
+        const res = await put({ springEndMonth: 9, summerEndMonth: 10 });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.deepEqual(res.body.terms.map((t) => `${t.from}-${t.to}`), ["January-September", "October-October", "November-December"]);
+        assert.equal((await stats("spring-2001")).body.totals.registrations, 6);
+        assert.equal((await stats("summer-2001")).body.totals.registrations, 3);
+        assert.equal((await stats("fall-2001")).body.totals.registrations, 0);
+
+        await put({ springEndMonth: 5, summerEndMonth: 7 });
+        assert.equal((await stats("fall-2001")).body.totals.registrations, 9, "back to the default split");
+        const back = await api("GET", "/admin/settings/semesters", { token: u.admin.token });
+        assert.deepEqual([back.body.springEndMonth, back.body.summerEndMonth], [5, 7]);
     });
 });
 // =============================================================================

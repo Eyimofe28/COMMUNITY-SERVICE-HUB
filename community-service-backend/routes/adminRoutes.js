@@ -71,6 +71,10 @@ router.patch("/students/:userId/transfer", auth, isAdmin, accountApproval.setTra
 router.get("/settings/max-capacity", auth, isAdmin, accountApproval.getMaxCapacitySetting);
 router.put("/settings/max-capacity", auth, isAdmin, accountApproval.updateMaxCapacity);
 
+// Semester months used by the statistics dashboard (migration 011)
+router.get("/settings/semesters", auth, isAdmin, accountApproval.getSemesterSettings);
+router.put("/settings/semesters", auth, isAdmin, accountApproval.updateSemesters);
+
 // Pending / declined accounts and decisions
 router.get("/accounts", auth, isAdmin, accountApproval.listAccounts);
 router.post("/accounts/approve-all", auth, isAdmin, accountApproval.approveAllPending);
