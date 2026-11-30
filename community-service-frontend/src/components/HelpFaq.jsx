@@ -67,7 +67,8 @@ const student = (req) => [
       <P>
         After the opportunity, the faculty member in charge records attendance and the hours you served (up
         to the length of the opportunity). Those hours appear on your Service Progress page and count toward
-        your {req.requiredHours}-hour requirement.
+        your {req.requiredHours}-hour requirement. The Community Service office can also see your hours
+        record for graduation clearance; it is visible to admins only.
       </P>
     ),
   },

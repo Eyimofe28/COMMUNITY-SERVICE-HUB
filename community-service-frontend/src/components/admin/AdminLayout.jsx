@@ -1,8 +1,8 @@
 // =============================================================================
 // AdminLayout - the frame of every admin page
 // -----------------------------------------------------------------------------
-// A labelled green sidebar (Dashboard, Accounts, Users, Opportunities,
-// Settings, Log out) and a header with the page title, a subtitle and optional
+// A labelled green sidebar (Dashboard, Accounts, Users, Student Hours,
+// Opportunities, Data, Settings, Log out) and a header with the page title, a subtitle and optional
 // controls on the right (e.g. the semester filter). Cards sit on a pale green
 // page, matching the rest of the app.
 //
@@ -25,6 +25,8 @@ import HowToRegRoundedIcon from "@mui/icons-material/HowToRegRounded";
 import GroupRoundedIcon from "@mui/icons-material/GroupRounded";
 import EventNoteRoundedIcon from "@mui/icons-material/EventNoteRounded";
 import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
+import SchoolRoundedIcon from "@mui/icons-material/SchoolRounded";
+import StorageRoundedIcon from "@mui/icons-material/StorageRounded";
 import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 
 import { logout } from "../../utils/auth";
@@ -33,7 +35,9 @@ export const ADMIN_PAGES = [
   { key: "dashboard", label: "Dashboard", route: "/admin/dashboard", Icon: SpaceDashboardRoundedIcon },
   { key: "accounts", label: "Accounts", route: "/admin/accounts", Icon: HowToRegRoundedIcon },
   { key: "users", label: "Users", route: "/admin/users", Icon: GroupRoundedIcon },
+  { key: "hours", label: "Student Hours", route: "/admin/hours", Icon: SchoolRoundedIcon },
   { key: "opportunities", label: "Opportunities", route: "/admin/opportunities", Icon: EventNoteRoundedIcon },
+  { key: "data", label: "Data", route: "/admin/data", Icon: StorageRoundedIcon },
   { key: "settings", label: "Settings", route: "/admin/settings", Icon: SettingsRoundedIcon },
 ];
 
