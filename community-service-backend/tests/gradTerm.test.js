@@ -7,7 +7,7 @@
 
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { validateGradTerm, semestersLeft, riskOf, earliestTerm, gradTerm } = require("../utils/gradTerm");
+const { validateGradTerm, semestersLeft, riskOf, earliestTerm, gradTerm, studentTermOptions } = require("../utils/gradTerm");
 
 const bounds = { springEndMonth: 5, summerEndMonth: 7 };
 const FALL_2026 = "2026-11-30";
@@ -42,6 +42,18 @@ describe("Graduation term rules", () => {
         assert.match(validateGradTerm("Fall", 2027.5, opts), /whole number/);
         assert.match(validateGradTerm("Fall", undefined, opts), /whole number/);
         assert.match(validateGradTerm(null, 2027, opts), /Spring" or "Fall/);
+    });
+
+    test("the choices run from the earliest term to Fall six years ahead, and all validate", () => {
+        const fall = studentTermOptions(bounds, FALL_2026).map((t) => t.label);
+        assert.equal(fall[0], "Fall 2026");
+        assert.equal(fall[fall.length - 1], "Fall 2032");
+        assert.equal(fall.length, 13);
+        assert.equal(studentTermOptions(bounds, SPRING_2026)[0].label, "Spring 2026");
+        assert.equal(studentTermOptions(bounds, SUMMER_2026)[0].label, "Fall 2026");
+        for (const t of studentTermOptions(bounds, SUMMER_2026)) {
+            assert.equal(validateGradTerm(t.season, t.year, { bounds, today: SUMMER_2026 }), null, t.label);
+        }
     });
 
     test("the earliest term follows the admin-set semester months", () => {

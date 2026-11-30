@@ -17,7 +17,7 @@ const { validatePassword, hashPassword, verifyPassword, needsRehash } = require(
 const { normalizeEmail, validateName, validateEmail, validateDepartment } = require("../utils/validation");
 const { effectiveRole, accountStatusNotice } = require("../utils/roles");
 const { requiresApproval, getOfficeContact, getRequiredHours, requiredHoursFor, getSemesterBounds, getAtRiskLimit } = require("../utils/settings");
-const { validateGradTerm, gradTerm, earliestTerm, semestersLeft, YEARS_AHEAD } = require("../utils/gradTerm");
+const { validateGradTerm, gradTerm, earliestTerm, semestersLeft, studentTermOptions, YEARS_AHEAD } = require("../utils/gradTerm");
 const { todayOnCampus } = require("../utils/dates");
 
 // Postgres error code for a UNIQUE constraint violation (e.g. duplicate email)
@@ -260,6 +260,20 @@ exports.login = async (req, res) => {
 function signToken(userId, role) {
   return jwt.sign({ userId, role }, process.env.JWT_SECRET, { expiresIn: TOKEN_LIFETIME });
 }
+
+// -----------------------------------------------------------------------------
+// GET /api/auth/grad-terms  -  the graduation terms a student may pick (public:
+// the sign-up form needs them). They follow the admin-set semester months, so
+// the page never has to guess (e.g. in Summer the earliest is the coming Fall).
+// -----------------------------------------------------------------------------
+exports.gradTermOptions = async (req, res) => {
+  try {
+    return res.status(200).json({ options: studentTermOptions(await getSemesterBounds()) });
+  } catch (error) {
+    console.error("Grad Term Options Error:", error);
+    return res.status(500).json({ message: "Server error loading the graduation terms." });
+  }
+};
 
 // -----------------------------------------------------------------------------
 // GET /api/auth/me  -  who is logged in, with their CURRENT role and account

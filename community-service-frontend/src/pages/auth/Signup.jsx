@@ -36,6 +36,7 @@ import AuthBackground from "../../components/auth/AuthBackground";
 import AuthCard from "../../components/auth/AuthCard";
 import TreeBlob from "../../components/auth/TreeBlob";
 import ArrowButton from "../../components/auth/ArrowButton";
+import GradTermSelect from "../../components/GradTermSelect";
 
 // The two roles people can sign up as (admins are created by other admins)
 const ROLES = [
@@ -130,6 +131,7 @@ export default function Signup() {
     role: "student",
     department: "",
     transferStudent: false, // students only; confirmed later by the office
+    gradTerm: null, // students only, optional: { season, year } (G2)
   });
 
   // Two short steps so the form always fits without scrolling:
@@ -202,6 +204,8 @@ export default function Signup() {
         role: form.role,
         department: form.role === "faculty" ? form.department : undefined,
         transferStudent: form.role === "student" ? form.transferStudent : undefined,
+        gradSeason: form.role === "student" && form.gradTerm ? form.gradTerm.season : undefined,
+        gradYear: form.role === "student" && form.gradTerm ? form.gradTerm.year : undefined,
       });
       // Account approval (P5a): the backend says whether an admin must approve first
       setLoginNotice(
@@ -314,6 +318,19 @@ export default function Signup() {
 
           {form.role === "faculty" && (
             <TextField label="Department" fullWidth size="small" sx={{ mb: 0.5 }} {...fieldProps("department")} />
+          )}
+
+          {/* Students: expected graduation (optional; can be changed later in Settings) */}
+          {form.role === "student" && (
+            <GradTermSelect
+              fullWidth
+              size="small"
+              label="Expected graduation (optional)"
+              value={form.gradTerm}
+              onChange={(gradTerm) => setForm({ ...form, gradTerm })}
+              helperText="Plans your hours by semester. You can change it later."
+              sx={{ mb: 0.5 }}
+            />
           )}
 
           <ArrowButton type="submit" sx={{ mt: 1 }}>
