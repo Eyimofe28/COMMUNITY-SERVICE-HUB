@@ -83,8 +83,9 @@ export default function FacultyDashboard() {
   // Text in the header search box (L1); filters the current tab's list
   const [search, setSearch] = useState("");
 
-  // Cards shown per page in each tab
-  const ITEMS_PER_PAGE = 2;
+  // Cards shown per page in each tab (the list scrolls inside its box if the
+  // window is too short for all four)
+  const ITEMS_PER_PAGE = 4;
 
   // ---------------- LOAD SUBMISSIONS ----------------
   // Fetches this faculty member's opportunities (newest first) and sorts them
