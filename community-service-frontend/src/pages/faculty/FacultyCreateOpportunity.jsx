@@ -41,6 +41,7 @@ import {
 
 import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
 import AppLayout from "../../components/app/AppLayout";
+import { PANEL, BANNER } from "../../components/app/pageStyles";
 import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
 import { OPPORTUNITY_TYPES, suggestType } from "../../utils/opportunityTypes";
 import {
@@ -271,17 +272,9 @@ export default function FacultyCreateOpportunity() {
   return (
     <AppLayout active={mode === "create" ? "create" : "dashboard"}>
 
-      <Box
-        sx={{
-          flex: 1,
-          bgcolor: "#fff",
-          borderRadius: "30px",
-          p: 3.5,
-          overflow: "auto",
-        }}
-      >
+      <Box sx={{ ...PANEL, display: "block", overflow: { md: "auto" } }}>
         {/* HEADER */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", mb: 3 }}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", mb: { xs: 2, md: 3 } }}>
           <Typography variant="h5" sx={{ fontWeight: 700 }}>
             {TEXT.heading}
           </Typography>
@@ -290,13 +283,7 @@ export default function FacultyCreateOpportunity() {
         {/* BANNER */}
         <Paper
           elevation={0}
-          sx={{
-            borderRadius: "24px",
-            bgcolor: "#F0F9F5",
-            px: 4,
-            py: 3,
-            mb: 4,
-          }}
+          sx={{ ...BANNER, display: "block", mb: { xs: 2.5, md: 4 } }}
         >
           <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>
             {TEXT.banner}

@@ -32,6 +32,7 @@ import api, { getErrorMessage } from "../../api/axios";
 import { getSession, logout } from "../../utils/auth";
 import { campusDateOf, formatDate } from "../../utils/dates";
 import AppLayout from "../../components/app/AppLayout";
+import { PANEL } from "../../components/app/pageStyles";
 import ChangePasswordCard from "../../components/ChangePasswordCard";
 import LoadError from "../../components/LoadError";
 import HelpFaq from "../../components/HelpFaq";
@@ -81,6 +82,8 @@ function ArrowButton({ direction, disabled, onClick, label }) {
         width: 52,
         height: 52,
         flexShrink: 0,
+        // Phones use the card buttons above the card instead
+        display: { xs: "none", sm: "inline-flex" },
         bgcolor: "#fff",
         color: GREEN,
         border: `1px solid ${BORDER}`,
@@ -229,17 +232,7 @@ export default function SettingsPage() {
     <AppLayout active="settings">
 
       {/* MAIN AREA - dark green like the login page */}
-      <Box
-        sx={{
-          flex: 1,
-          bgcolor: LIGHT_BG,
-          borderRadius: "30px",
-          p: 3.5,
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-        }}
-      >
+      <Box sx={{ ...PANEL, bgcolor: LIGHT_BG }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 2 }}>
           <Typography variant="h5" sx={{ fontWeight: 700, color: GREEN, mb: 0.5 }}>
             Settings &amp; Help
@@ -255,12 +248,13 @@ export default function SettingsPage() {
             Log out
           </Button>
         </Box>
-        <Typography variant="body2" sx={{ color: "#6B7280", mb: 2 }}>
+        <Typography variant="body2" sx={{ color: "#6B7280", mb: 2, display: { xs: "none", sm: "block" } }}>
           Use the arrows (or your keyboard's arrow keys) to move between cards.
         </Typography>
 
         {/* STAGE: arrow - floating card - arrow */}
-        <Box sx={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 3, minHeight: 0, py: 3 }}>
+        {/* Phones: the card buttons sit above the card (order), no side arrows */}
+        <Box sx={{ flex: { sm: 1 }, display: "flex", alignItems: { xs: "flex-start", sm: "center" }, justifyContent: "center", gap: { xs: 0, sm: 3 }, minHeight: 0, py: { xs: 2, md: 3 }, order: { xs: 2, sm: 0 } }}>
           <ArrowButton
             direction="left"
             disabled={step === 0}
@@ -289,7 +283,7 @@ export default function SettingsPage() {
               role="region"
               aria-label={current.label}
               sx={{
-                p: current.key === "password" ? 0 : 4,
+                p: current.key === "password" ? 0 : { xs: 2.5, sm: 4 },
                 borderRadius: "25px",
                 bgcolor: "#fff",
                 boxShadow: GLOW,
@@ -318,7 +312,7 @@ export default function SettingsPage() {
         </Box>
 
         {/* STEP BUTTONS: jump straight to a card; also shows where you are */}
-        <Box sx={{ display: "flex", justifyContent: "center", gap: 1.5, flexWrap: "wrap" }}>
+        <Box sx={{ display: "flex", justifyContent: "center", gap: { xs: 1, sm: 1.5 }, flexWrap: "wrap", order: { xs: 1, sm: 0 }, mt: { xs: 1.5, sm: 0 } }}>
           {STEPS.map((s, i) => (
             <Button
               key={s.key}
@@ -329,7 +323,7 @@ export default function SettingsPage() {
                 textTransform: "none",
                 fontWeight: 600,
                 borderRadius: "999px",
-                px: 2.5,
+                px: { xs: 1.75, sm: 2.5 },
                 color: i === step ? "#fff" : GREEN,
                 bgcolor: i === step ? GREEN : "#fff",
                 border: `1px solid ${i === step ? GREEN : BORDER}`,

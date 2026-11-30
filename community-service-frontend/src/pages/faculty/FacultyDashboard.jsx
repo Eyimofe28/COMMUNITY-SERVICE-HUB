@@ -36,6 +36,7 @@ import {
 } from "@mui/material";
 
 import AppLayout from "../../components/app/AppLayout";
+import { PANEL, HEADER, SEARCH_WIDTH, BANNER, BANNER_ART, SCROLL_AREA, SCROLLABLE_TABS } from "../../components/app/pageStyles";
 import { getSession } from "../../utils/auth";
 import greetingsImg from "./greetings.png";
 import { formatDate, formatTimeRange, formatHours, hasStarted, isExpiredPending } from "../../utils/dates";
@@ -243,7 +244,7 @@ export default function FacultyDashboard() {
           borderRadius: "22px",
           bgcolor: "#FFFFFF",
           mb: 2,
-          p: 2.5,
+          p: { xs: 2, sm: 2.5 },
           boxShadow: "0 10px 30px rgba(15, 68, 52, 0.06)",
           cursor: "pointer",
           "&:hover": {
@@ -254,8 +255,9 @@ export default function FacultyDashboard() {
         }}
         onClick={() => setExpandedId(expanded ? null : id)}
       >
-        {/* ---- Top Row with Fixed Layout ---- */}
-        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 200px 120px", gap: 2, alignItems: "center" }}>
+        {/* ---- Top Row with Fixed Layout ----
+            Phones: title and status on the first line, date and time under them */}
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr auto", sm: "1fr 200px 120px" }, columnGap: 2, rowGap: 1, alignItems: "center" }}>
           <Box sx={{ display: "flex", gap: 2, alignItems: "center", minWidth: 0 }}>
             <Box
               sx={{
@@ -284,7 +286,7 @@ export default function FacultyDashboard() {
             </Box>
           </Box>
 
-          <Box sx={{ textAlign: "right" }}>
+          <Box sx={{ textAlign: { xs: "left", sm: "right" }, gridColumn: { xs: "1 / -1", sm: "auto" }, gridRow: { xs: 2, sm: "auto" }, pl: { xs: "64px", sm: 0 } }}>
             {opp.Duration && (
               <Typography variant="body2" sx={{ fontWeight: 600 }}>
                 {formatHours(opp.Duration)}
@@ -298,7 +300,7 @@ export default function FacultyDashboard() {
             </Typography>
           </Box>
 
-          <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
+          <Box sx={{ display: "flex", justifyContent: "flex-end", gridColumn: { xs: 2, sm: "auto" }, gridRow: { xs: 1, sm: "auto" } }}>
             {isExpiredPending(opp) ? (
               // Pending but its start time passed: nobody reviewed it in time
               <Chip size="small" label="Expired" sx={{ fontWeight: 600, bgcolor: "#ed5421", color: "#f5f0ec" }} />
@@ -359,7 +361,7 @@ export default function FacultyDashboard() {
             </Stack>
 
             {/* ---- Actions (buttons stop the click from collapsing the card) ---- */}
-            <Stack direction="row" spacing={1} sx={{ mt: 2 }} onClick={(e) => e.stopPropagation()}>
+            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 2 }} onClick={(e) => e.stopPropagation()}>
               {opp.Approval_Status === "Pending" && (
                 <Button size="small" variant="contained" sx={{ bgcolor: "#0B3D2E", textTransform: "none" }} onClick={() => openEditor(opp)}>
                   {isExpiredPending(opp) ? "Reschedule" : "Edit"}
@@ -394,30 +396,20 @@ export default function FacultyDashboard() {
     
     <AppLayout active="dashboard">
 
-      <Box sx={{ flex: 1, borderRadius: "30px", bgcolor: "#ffffff", p: 4, overflow: "hidden", display: "flex", flexDirection: "column" }}>
-        
+      <Box sx={{ ...PANEL, p: { xs: 2, sm: 3, md: 4 } }}>
         {/* ----- Top Bar (same spacing as the student pages) ----- */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
+        <Box sx={HEADER}>
           <Typography variant="h5" sx={{ fontWeight: 700, color: "#111827" }}>
             {/* Approvers use this page to manage the opportunities they created */}
             {getSession().role === "approver" ? "My Opportunities" : "Dashboard"}
           </Typography>
-          <SearchField value={search} onChange={handleSearchChange} placeholder="Search opportunities" />
+          <SearchField value={search} onChange={handleSearchChange} placeholder="Search opportunities" width={SEARCH_WIDTH} />
         </Box>
 
         {/* ----- Greeting Banner ----- */}
         <Paper
           elevation={0}
-          sx={{
-            borderRadius: "24px",
-            bgcolor: "#F0F9F5",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            px: 4,
-            py: 3,
-            mb: 4,
-          }}
+          sx={{ ...BANNER, mb: { xs: 2.5, md: 4 } }}
         >
           <Box>
             <Typography variant="h4" sx={{ fontWeight: 800 }}>
@@ -428,7 +420,7 @@ export default function FacultyDashboard() {
             </Typography>
           </Box>
 
-          <Avatar src={greetingsImg} sx={{ width: 96, height: 96 }} />
+          <Avatar src={greetingsImg} alt="" sx={BANNER_ART} />
         </Paper>
 
         {/* Approvers only: why this page lists only their earlier opportunities */}
@@ -438,7 +430,8 @@ export default function FacultyDashboard() {
         <Tabs
           value={tab}
           onChange={handleTabChange}
-          sx={{ mb: 3 }}
+          sx={{ mb: { xs: 2, md: 3 }, flexShrink: 0 }}
+          {...SCROLLABLE_TABS}
           textColor="primary"
           indicatorColor="primary"
         >
@@ -447,10 +440,10 @@ export default function FacultyDashboard() {
           <Tab label={`Rejected (${rejected.length})`} sx={{ fontWeight: 600 , color: 'red'}} />
           <Tab label={`Cancelled (${cancelled.length})`} sx={{ fontWeight: 600 , color: '#4B5563'}} />
         </Tabs>
-        <Divider sx={{ mb: 3 }} />
+        <Divider sx={{ mb: { xs: 2, md: 3 }, flexShrink: 0 }} />
 
         {/* ---- SCROLLABLE OPPORTUNITIES SECTION ---- */}
-        <Box sx={{ flex: 1, overflow: "auto", pr: 2 }}>
+        <Box sx={{ ...SCROLL_AREA, pr: { md: 2 }, pt: 0 }}>
           {loading ? (
             <CircularProgress />
           ) : loadError ? (
@@ -482,7 +475,7 @@ export default function FacultyDashboard() {
         {/* ---- PAGINATION CONTROLS (FIXED AT BOTTOM) ----
             L6: only shown when there is more than one page */}
         {totalPages > 1 && (
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mt: 4, pt: 2, borderTop: "1px solid #E5E7EB" }}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, mt: { xs: 2, md: 4 }, pt: 2, borderTop: "1px solid #E5E7EB", flexShrink: 0 }}>
           <Button
             disabled={currentPage === 0}
             onClick={handlePrevPage}

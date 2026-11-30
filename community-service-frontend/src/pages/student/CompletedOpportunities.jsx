@@ -14,6 +14,7 @@ import {
 } from "@mui/material";
 
 import AppLayout from "../../components/app/AppLayout";
+import { PANEL, HEADER, SEARCH_WIDTH, BANNER, SCROLL_AREA, CARD_ROW, CARD_TITLE, CARD_META, SCROLLABLE_TABS } from "../../components/app/pageStyles";
 import { formatDate, formatTimeRange, formatHours, attendanceCorrectableUntil } from "../../utils/dates";
 import SearchField from "../../components/SearchField";
 import LoadError from "../../components/LoadError";
@@ -102,24 +103,14 @@ export default function CompletedOpportunities() {
 
       {/* MAIN CONTENT - header, progress banner and tabs stay put; only the list
           below them scrolls (its own scroll area, not the whole page) */}
-      <Box
-        sx={{
-          flex: 1,
-          bgcolor: "#fff",
-          borderRadius: "30px",
-          p: 3.5,
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-        }}
-      >
+      <Box sx={PANEL}>
         {/* PAGE HEADER */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3, flexShrink: 0 }}>
+        <Box sx={HEADER}>
           <Typography variant="h5" sx={{ fontWeight: 700 }}>
             Completed Opportunities
           </Typography>
 
-          <SearchField value={search} onChange={setSearch} placeholder="Search history" />
+          <SearchField value={search} onChange={setSearch} placeholder="Search history" width={SEARCH_WIDTH} />
         </Box>
 
         {loadError ? (
@@ -129,19 +120,10 @@ export default function CompletedOpportunities() {
         {/* LIVE HOURS TRACKER */}
         <Paper
           elevation={0}
-          sx={{
-            borderRadius: "24px",
-            bgcolor: "#E8FFF1",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            px: 4,
-            py: 3,
-            mb: 4,
-            flexShrink: 0,
-          }}
+          sx={{ ...BANNER, bgcolor: "#E8FFF1", flexWrap: "wrap", mb: { xs: 2.5, md: 4 } }}
         >
-          <Box>
+          {/* Text first; on narrow phones the ring moves under it */}
+          <Box sx={{ flex: "1 1 220px" }}>
             <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>
               Your Service Progress
             </Typography>
@@ -162,6 +144,7 @@ export default function CompletedOpportunities() {
                 position: "relative",
                 width: 120,
                 height: 120,
+                flexShrink: 0,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -215,6 +198,7 @@ export default function CompletedOpportunities() {
           value={tab}
           onChange={(e, v) => setTab(v)}
           sx={{ mb: 2, flexShrink: 0 }}
+          {...SCROLLABLE_TABS}
           textColor="primary"
           indicatorColor="primary"
           // The underline turns golden on the planner tab
@@ -226,7 +210,7 @@ export default function CompletedOpportunities() {
         </Tabs>
 
         {/* SCROLL AREA: only this part moves */}
-        <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", pr: 1, pt: 1 }}>
+        <Box sx={SCROLL_AREA}>
         {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}>
             <CircularProgress />
@@ -253,15 +237,15 @@ export default function CompletedOpportunities() {
                   key={id}
                   sx={{
                     borderRadius: "22px",
-                    p: 2.5,
+                    p: { xs: 2, sm: 2.5 },
                     mb: 2,
                     bgcolor: "#ECFDF5",
                     boxShadow: "0 10px 30px rgba(16,185,129,0.12)",
                     border: "1px solid #A7F3D0",
                   }}
                 >
-                  <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2 }}>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 2.5 }}>
+                  <Box sx={CARD_ROW}>
+                    <Box sx={CARD_TITLE}>
                       <Box
                         sx={{
                           width: 48,
@@ -271,12 +255,13 @@ export default function CompletedOpportunities() {
                           display: "flex",
                           justifyContent: "center",
                           alignItems: "center",
+                          flexShrink: 0,
                         }}
                       >
                         <OpportunityTypeIcon type={opp.Type} />
                       </Box>
 
-                      <Box>
+                      <Box sx={{ minWidth: 0 }}>
                         <Typography sx={{ fontWeight: 700, color: "#065F46" }}>
                           {opp.Title}
                         </Typography>
@@ -286,7 +271,7 @@ export default function CompletedOpportunities() {
                       </Box>
                     </Box>
 
-                    <Box sx={{ textAlign: "right" }}>
+                    <Box sx={CARD_META}>
                       <Typography sx={{ fontWeight: 600, color: "#064E3B" }}>
                         {formatHours(opp.Hours_Earned)} earned
                       </Typography>
@@ -334,14 +319,14 @@ export default function CompletedOpportunities() {
                   elevation={0}
                   sx={{
                     borderRadius: "22px",
-                    p: 2.5,
+                    p: { xs: 2, sm: 2.5 },
                     mb: 2,
                     bgcolor: "#F9FAFB",
                     border: "1px solid #E5E7EB",
                   }}
                 >
-                  <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2 }}>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 2.5 }}>
+                  <Box sx={CARD_ROW}>
+                    <Box sx={CARD_TITLE}>
                       <Box
                         sx={{
                           width: 48,
@@ -351,12 +336,13 @@ export default function CompletedOpportunities() {
                           display: "flex",
                           justifyContent: "center",
                           alignItems: "center",
+                          flexShrink: 0,
                         }}
                       >
                         <OpportunityTypeIcon type={opp.Type} />
                       </Box>
 
-                      <Box>
+                      <Box sx={{ minWidth: 0 }}>
                         <Typography sx={{ fontWeight: 700, color: "#374151" }}>
                           {opp.Title}
                         </Typography>
@@ -366,7 +352,7 @@ export default function CompletedOpportunities() {
                       </Box>
                     </Box>
 
-                    <Box sx={{ textAlign: "right" }}>
+                    <Box sx={CARD_META}>
                       <Typography sx={{ fontWeight: 600, color: "#6B7280" }}>
                         0 hrs earned
                       </Typography>

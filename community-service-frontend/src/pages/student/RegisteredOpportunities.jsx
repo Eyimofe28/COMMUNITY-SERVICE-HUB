@@ -16,6 +16,7 @@ import {
 
 import greetingsImg from "./checklist.jpg";
 import AppLayout from "../../components/app/AppLayout";
+import { PANEL, HEADER, SEARCH_WIDTH, BANNER, BANNER_ART, SCROLL_AREA, CARD_ROW, CARD_TITLE, CARD_META } from "../../components/app/pageStyles";
 import { formatDate, formatTimeRange, formatHours, hasStarted } from "../../utils/dates";
 import { getErrorMessage } from "../../api/axios";
 import SearchField from "../../components/SearchField";
@@ -95,40 +96,20 @@ export default function RegisteredOpportunities() {
 
       {/* RIGHT MAIN AREA - header and greeting stay put; only the list scrolls
           (same layout as Service Progress) */}
-      <Box
-        sx={{
-          flex: 1,
-          bgcolor: "#fff",
-          borderRadius: "30px",
-          p: 3.5,
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-        }}
-      >
+      <Box sx={PANEL}>
         {/* Top header */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3, flexShrink: 0 }}>
+        <Box sx={HEADER}>
           <Typography variant="h5" sx={{ fontWeight: 700 }}>
             Registered Opportunities
           </Typography>
 
-          <SearchField value={search} onChange={setSearch} placeholder="Search registrations" />
+          <SearchField value={search} onChange={setSearch} placeholder="Search registrations" width={SEARCH_WIDTH} />
         </Box>
 
         {/* Greeting */}
         <Paper
           elevation={0}
-          sx={{
-            borderRadius: "24px",
-            bgcolor: "#F0F9F5",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            px: 4,
-            py: 3,
-            mb: 3,
-            flexShrink: 0,
-          }}
+          sx={BANNER}
         >
           <Box>
             <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>
@@ -139,11 +120,11 @@ export default function RegisteredOpportunities() {
             </Typography>
           </Box>
 
-          <Avatar src={greetingsImg} sx={{ width: 96, height: 96, bgcolor: "#D1FAE5" }} />
+          <Avatar src={greetingsImg} alt="" sx={{ ...BANNER_ART, bgcolor: "#D1FAE5" }} />
         </Paper>
 
         {/* Registered List - SCROLL AREA: only the list moves */}
-        <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", pr: 1, pt: 1 }}>
+        <Box sx={SCROLL_AREA}>
         {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", mt: 10 }}>
             <CircularProgress />
@@ -174,7 +155,7 @@ export default function RegisteredOpportunities() {
                 key={id}
                 sx={{
                   borderRadius: "22px",
-                  p: 2.5,
+                  p: { xs: 2, sm: 2.5 },
                   mb: 2,
                   boxShadow: "0 10px 30px rgba(15,68,52,0.06)",
                   cursor: "pointer",
@@ -183,8 +164,8 @@ export default function RegisteredOpportunities() {
                 onClick={() => setExpandedId(isExpanded ? null : id)}
               >
                 {/* Top row */}
-                <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2 }}>
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 2.5 }}>
+                <Box sx={CARD_ROW}>
+                  <Box sx={CARD_TITLE}>
                     <Box
                       sx={{
                         width: 48,
@@ -194,12 +175,13 @@ export default function RegisteredOpportunities() {
                         display: "flex",
                         justifyContent: "center",
                         alignItems: "center",
+                        flexShrink: 0,
                       }}
                     >
                       <OpportunityTypeIcon type={opp.Type} />
                     </Box>
 
-                    <Box>
+                    <Box sx={{ minWidth: 0 }}>
                       <Typography sx={{ fontWeight: 700 }}>{opp.Title}</Typography>
                       <Typography variant="body2" sx={{ color: "#6B7280" }}>
                         By {opp.Person_In_Charge || "Faculty"} • {typeLabel(opp.Type)}
@@ -208,7 +190,7 @@ export default function RegisteredOpportunities() {
                   </Box>
 
                   {/* Right: Date time */}
-                  <Box sx={{ textAlign: "right" }}>
+                  <Box sx={CARD_META}>
                     <Typography sx={{ fontWeight: 600 }}>{formatHours(opp.Duration)}</Typography>
                     <Typography variant="body2" sx={{ color: "#6B7280" }}>
                       {date} • {timeRange}
@@ -249,7 +231,7 @@ export default function RegisteredOpportunities() {
                   <>
                     <Divider sx={{ my: 2 }} />
 
-                    <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                    <Box sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, justifyContent: "space-between", alignItems: { xs: "stretch", sm: "flex-start" }, gap: 2 }}>
                       <Stack spacing={1}>
                         <Typography sx={{ color: "#4B5563" }}>{opp.Description}</Typography>
 
@@ -274,7 +256,8 @@ export default function RegisteredOpportunities() {
                         color="error"
                         disabled={unregisteringId === id}
                         sx={{
-                          alignSelf: "center",
+                          alignSelf: { xs: "stretch", sm: "center" },
+                          flexShrink: 0,
                           fontWeight: 600,
                           textTransform: "none",
                           px: 3,
