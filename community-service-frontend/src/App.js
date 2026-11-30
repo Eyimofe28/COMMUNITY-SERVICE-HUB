@@ -28,6 +28,7 @@ import { AdminAccounts, AdminUsers, AdminOpportunities } from "./pages/admin/Adm
 import AdminStudentHours from "./pages/admin/AdminStudentHours";
 import AdminData from "./pages/admin/AdminData";
 import SettingsPage from "./pages/settings/SettingsPage";
+import SetPassword from "./pages/auth/SetPassword";
 
 // Shorthand: a page only the given roles may open
 const only = (roles, page) => <ProtectedRoute roles={roles}>{page}</ProtectedRoute>;
@@ -45,6 +46,8 @@ function App() {
           <Route path="/welcome" element={<Welcome />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
+          {/* After an admin reset: choose your own password (A1) */}
+          <Route path="/set-password" element={<SetPassword />} />
 
           {/* Student pages */}
           <Route path="/student/dashboard" element={only(["student"], <StudentDashboard />)} />

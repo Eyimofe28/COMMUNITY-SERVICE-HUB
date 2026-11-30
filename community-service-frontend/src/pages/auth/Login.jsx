@@ -3,7 +3,8 @@
 // -----------------------------------------------------------------------------
 // Flow: user submits email + password -> POST /api/auth/login -> on success the
 // session (token, role, name) is saved with saveSession() and the user is sent
-// to their role's dashboard.
+// to their role's dashboard - or, after an admin reset their password, to the
+// Set password page (the temporary password is handed over in memory only).
 //
 // INPUT VALIDATION: empty fields are caught here before any request is sent;
 //   the backend validates again (the real check).
@@ -13,10 +14,13 @@
 //   and "session expired" all appear as a message in the card. Accounts waiting
 //   for admin approval (amber) or declined (red) get a titled explanation - only
 //   after the correct password, so it never reveals which emails exist.
+// FORGOT PASSWORD: a "Forgot password?" link under the button explains what to
+//   do on hover, keyboard focus or tap (there is no self-service reset: the
+//   office gives a temporary password, see the admin Users page).
 // REUSABILITY: uses the shared api client, session helpers and error formatter.
 // =============================================================================
 
-import { Box, Button, TextField, Typography, Alert, AlertTitle } from "@mui/material";
+import { Box, Button, TextField, Typography, Alert, AlertTitle, Tooltip, ButtonBase } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import { useRef, useState } from "react";
 import api, { getErrorMessage } from "../../api/axios";
@@ -65,6 +69,10 @@ export default function Login() {
       // Save { token, role, userId, firstName }, then grow into the dashboard
       // (its light grey background) and open it
       saveSession(res.data);
+      if (res.data.mustChangePassword) {
+        navigate("/set-password", { state: { temporaryPassword: password } });
+        return;
+      }
       grow(submitRef.current, {
         from: "#0B3D2E",
         to: "#F5F5F7",
@@ -152,6 +160,45 @@ export default function Login() {
           <ArrowButton ref={submitRef} type="submit" disabled={submitting}>
             {submitting ? "Logging in..." : "Log in"}
           </ArrowButton>
+
+          {/* Hover, focus or tap for what to do (taps open it on phones) */}
+          <Box sx={{ textAlign: "center", mt: 2 }}>
+            <Tooltip
+              arrow
+              placement="bottom"
+              enterTouchDelay={0}
+              leaveTouchDelay={8000}
+              title={
+                <Box sx={{ p: 0.5, maxWidth: 260 }}>
+                  <Typography sx={{ fontWeight: 700, fontSize: 13, mb: 0.5 }}>Forgot your password?</Typography>
+                  <Typography sx={{ fontSize: 13 }}>
+                    Contact the Community Service office for a temporary password. Log in with it and you'll
+                    choose your own right away - the office never sees it.
+                  </Typography>
+                </Box>
+              }
+            >
+              <ButtonBase
+                type="button"
+                disableRipple
+                sx={{
+                  color: "#0B3D2E",
+                  fontWeight: 600,
+                  fontSize: 14,
+                  borderRadius: "6px",
+                  px: 0.5,
+                  textDecoration: "underline",
+                  textDecorationColor: "rgba(11,61,46,0.35)",
+                  textUnderlineOffset: "3px",
+                  cursor: "help",
+                  "&:hover, &.Mui-focusVisible": { textDecorationColor: "#0B3D2E" },
+                  "&.Mui-focusVisible": { outline: "2px solid #0B3D2E", outlineOffset: 2 },
+                }}
+              >
+                Forgot password?
+              </ButtonBase>
+            </Tooltip>
+          </Box>
         </Box>
       </AuthCard>
       {overlay}

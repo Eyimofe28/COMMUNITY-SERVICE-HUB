@@ -312,7 +312,15 @@ describe("Access control", () => {
     });
 
     test("an approver cannot create an opportunity", async () => {
-        assert.equal((await api("POST", "/opportunity/create", { token: u.approver1.token, body: opportunity() })).status, 403);
+        const res = await api("POST", "/opportunity/create", { token: u.approver1.token, body: opportunity() });
+        assert.equal(res.status, 403);
+        assert.match(res.body.message, /approvers cannot create/i);
+    });
+
+    test("an admin cannot create an opportunity", async () => {
+        const res = await api("POST", "/opportunity/create", { token: u.admin.token, body: opportunity() });
+        assert.equal(res.status, 403);
+        assert.match(res.body.message, /admins cannot/i);
     });
 
     test("non-admins cannot reach admin endpoints", async () => {
@@ -1082,6 +1090,94 @@ describe("Student hours and data browser", () => {
         assert.equal(all.body.rows.length, Math.min(reg.rows, 5000));
     });
 });
+// =============================================================================
+// Admin password reset (A1)
+// =============================================================================
+describe("Admin password reset", () => {
+    const reset = {};          // reset.student / reset.faculty = login body
+    const NEW_PASSWORD = "Chosen!Pass26";
+
+    before(async () => {
+        for (const [name, role] of [["reset1", "student"], ["reset2", "faculty"]]) {
+            const res = await signup(name, role, role === "faculty" ? { department: "Biology" } : {});
+            assert.equal(res.status, 201, JSON.stringify(res.body));
+        }
+        reset.student = await login("reset1");
+        reset.faculty = await login("reset2");
+        // Tokens carry whole seconds; make sure the reset lands in a later second
+        await new Promise((r) => setTimeout(r, 1100));
+    });
+
+    test("only admins can reset passwords", async () => {
+        for (const token of [u.student1.token, u.faculty1.token, u.approver1.token]) {
+            assert.equal((await api("POST", `/admin/users/${reset.student.userId}/reset-password`, { token })).status, 403);
+        }
+    });
+
+    test("an admin cannot reset their own or another admin's password", async () => {
+        assert.equal((await api("POST", `/admin/users/${u.admin.userId}/reset-password`, { token: u.admin.token })).status, 400);
+        const { rows } = await db.query(
+            `INSERT INTO users ("First_Name", "Last_Name", "Email", "Password_Hash", "Role") VALUES ('Test', 'Admintwo', $1, $2, 'admin') RETURNING "User_ID"`,
+            [email("admin2"), await hashPassword(PASSWORD)]
+        );
+        assert.equal((await api("POST", `/admin/users/${rows[0].User_ID}/reset-password`, { token: u.admin.token })).status, 403);
+        assert.equal((await api("POST", "/admin/users/999999/reset-password", { token: u.admin.token })).status, 404);
+        assert.equal((await api("POST", "/admin/users/abc/reset-password", { token: u.admin.token })).status, 400);
+    });
+
+    test("a reset gives a one-time temporary password and signs the person out", async () => {
+        const res = await api("POST", `/admin/users/${reset.student.userId}/reset-password`, { token: u.admin.token });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.equal(res.headers.get("cache-control"), "no-store");
+        const temp = res.body.temporaryPassword;
+        assert.equal(require("../utils/passwordPolicy").validatePassword(temp), null, "meets the password rules");
+        reset.studentTemp = temp;
+
+        // Old session and old password stop working
+        assert.equal((await api("GET", "/auth/me", { token: reset.student.token })).status, 401);
+        assert.equal((await api("POST", "/auth/login", { body: { email: email("reset1"), password: PASSWORD } })).status, 401);
+
+        // Stored as a bcrypt hash, never in plain text
+        const { rows } = await db.query('SELECT "Password_Hash", "Must_Change_Password" FROM users WHERE "User_ID" = $1', [reset.student.userId]);
+        assert.notEqual(rows[0].Password_Hash, temp);
+        assert.equal(rows[0].Must_Change_Password, true);
+
+        // The Users list shows the account is on a temporary password
+        const users = await api("GET", "/admin/users", { token: u.admin.token });
+        assert.equal(users.body.users.find((x) => x.User_ID === reset.student.userId).Must_Change_Password, true);
+    });
+
+    test("with a temporary password only 'change password' and 'me' work", async () => {
+        const temp = await login("reset1", reset.studentTemp);
+        assert.equal(temp.mustChangePassword, true);
+
+        const blocked = await api("GET", "/opportunity/approved", { token: temp.token });
+        assert.equal(blocked.status, 403);
+        assert.equal(blocked.body.code, "PASSWORD_CHANGE_REQUIRED");
+
+        const me = await api("GET", "/auth/me", { token: temp.token });
+        assert.equal(me.status, 200);
+        assert.equal(me.body.mustChangePassword, true);
+
+        const changed = await api("POST", "/auth/change-password", {
+            token: temp.token, body: { currentPassword: reset.studentTemp, newPassword: NEW_PASSWORD },
+        });
+        assert.equal(changed.status, 200, JSON.stringify(changed.body));
+        assert.equal((await api("GET", "/opportunity/approved", { token: changed.body.token })).status, 200);
+
+        const again = await login("reset1", NEW_PASSWORD);
+        assert.equal(again.mustChangePassword, false);
+    });
+
+    test("faculty passwords can be reset too", async () => {
+        const res = await api("POST", `/admin/users/${reset.faculty.userId}/reset-password`, { token: u.admin.token });
+        assert.equal(res.status, 200);
+        const temp = await login("reset2", res.body.temporaryPassword);
+        assert.equal(temp.role, "faculty");
+        assert.equal((await api("GET", "/opportunity/my-submissions", { token: temp.token })).body.code, "PASSWORD_CHANGE_REQUIRED");
+    });
+});
+
 // =============================================================================
 // Server hardening
 // =============================================================================
