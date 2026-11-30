@@ -233,7 +233,8 @@ export default function FacultyAttendance() {
   const visibleOpps = opps.filter((opp) => matchesSearch(opp, search, OPPORTUNITY_SEARCH_FIELDS));
 
   return (
-    <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3}}>
+    // Window-height frame: no outer page scrollbar - each panel scrolls its own list
+    <Box sx={{ height: "100vh", overflow: "hidden", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3}}>
       <FacultySidebar active="attendance" />
 
       <Box
@@ -244,6 +245,8 @@ export default function FacultyAttendance() {
           p: 4,
           display: "flex",
           gap: 3,
+          minHeight: 0,
+          overflow: "hidden",
         }}
       >
         {/* LEFT: Opportunity list */}
@@ -256,6 +259,7 @@ export default function FacultyAttendance() {
             bgcolor: "#F9FAFB",
             display: "flex",
             flexDirection: "column",
+            minHeight: 0,
           }}
         >
           <Typography sx={{ fontWeight: 700, mb: 2 }}>Your Opportunities</Typography>
@@ -281,7 +285,8 @@ export default function FacultyAttendance() {
               No opportunities match "{search}".
             </Typography>
           ) : (
-            <List>
+            // Only this list scrolls; the heading and search stay put
+            <List sx={{ flex: 1, minHeight: 0, overflowY: "auto", pr: 0.5, py: 0 }}>
               {visibleOpps.map((opp) => (
                 <ListItemButton
                   key={opp.Opportunity_ID}
@@ -316,6 +321,7 @@ export default function FacultyAttendance() {
             p: 0,
             display: "flex",
             flexDirection: "column",
+            minHeight: 0,
           }}
         >
           <Typography variant="h6" sx={{ fontWeight: 700 }}>
