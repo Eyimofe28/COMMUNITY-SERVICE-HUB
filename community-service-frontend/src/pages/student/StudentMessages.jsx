@@ -14,7 +14,7 @@ import { useCallback, useEffect, useState } from "react";
 import api, { getErrorMessage } from "../../api/axios";
 import { Box, Paper, Typography, Divider, CircularProgress } from "@mui/material";
 
-import StudentSidebar from "./StudentSidebar";
+import AppLayout from "../../components/app/AppLayout";
 import SearchField from "../../components/SearchField";
 import LoadError from "../../components/LoadError";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
@@ -71,8 +71,7 @@ export default function StudentMessages() {
   );
 
   return (
-    <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3 }}>
-      <StudentSidebar active="messages" />
+    <AppLayout active="messages">
 
       {/* MAIN AREA */}
       <Box sx={{ flex: 1, bgcolor: "#fff", borderRadius: "30px", p: 4, display: "flex", gap: 3 }}>
@@ -169,6 +168,6 @@ export default function StudentMessages() {
           </Box>
         </Box>
       </Box>
-    </Box>
+    </AppLayout>
   );
 }

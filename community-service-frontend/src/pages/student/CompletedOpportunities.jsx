@@ -13,7 +13,7 @@ import {
   Alert,
 } from "@mui/material";
 
-import StudentSidebar from "./StudentSidebar";
+import AppLayout from "../../components/app/AppLayout";
 import { formatDate, formatTimeRange, formatHours, attendanceCorrectableUntil } from "../../utils/dates";
 import SearchField from "../../components/SearchField";
 import LoadError from "../../components/LoadError";
@@ -98,10 +98,7 @@ export default function CompletedOpportunities() {
   );
 
   return (
-    <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3}}>
-      
-      {/* LEFT SIDEBAR */}
-      <StudentSidebar active="completed" />
+    <AppLayout active="completed">
 
       {/* MAIN CONTENT - header, progress banner and tabs stay put; only the list
           below them scrolls (its own scroll area, not the whole page) */}
@@ -404,6 +401,6 @@ export default function CompletedOpportunities() {
         </>
         )}
       </Box>
-    </Box>
+    </AppLayout>
   );
 }

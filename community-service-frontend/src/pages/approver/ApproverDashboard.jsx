@@ -19,7 +19,7 @@ import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
 import DialogActions from "@mui/material/DialogActions";
 import TextField from "@mui/material/TextField";
-import FacultySidebar from "../faculty/FacultySidebar";
+import AppLayout from "../../components/app/AppLayout";
 import { formatDate, formatTimeRange, hasStarted } from "../../utils/dates";
 import { getErrorMessage } from "../../api/axios";
 import SearchField from "../../components/SearchField";
@@ -163,9 +163,7 @@ export default function ApproverDashboard() {
   );
 
   return (
-    <Box sx={{ display: "flex", bgcolor: "#F5F5F7", height: "100vh", overflow: "hidden", gap: 2, paddingLeft: 3 }}>
-      {/* SIDEBAR: Approvals, My Opportunities, Announcements, Attendance, Log out */}
-      <FacultySidebar active="approvals" />
+    <AppLayout active="approvals">
 
       {/* MAIN CONTENT AREA - same white rounded panel as the faculty and student pages */}
       <Box
@@ -542,6 +540,6 @@ export default function ApproverDashboard() {
           </DialogActions>
         </Dialog>
       </Box>
-    </Box>
+    </AppLayout>
   );
 }

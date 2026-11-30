@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 // Shows a dark-green label to the right of the icon on hover or keyboard focus
 // (like Canvas), and gives screen readers the same label via aria-label.
-// Used by FacultySidebar (faculty + approver) and StudentSidebar.
+// Used by the sidebar in components/app/AppLayout.jsx.
 //
 // Props: icon, label, active (highlighted background), onClick
 // =============================================================================

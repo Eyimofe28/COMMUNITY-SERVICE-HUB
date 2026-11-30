@@ -21,6 +21,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Box, Paper, Typography, Stack, CircularProgress, Avatar, Chip, IconButton, Button } from "@mui/material";
+import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
@@ -28,10 +29,9 @@ import LockRoundedIcon from "@mui/icons-material/LockRounded";
 import HelpRoundedIcon from "@mui/icons-material/HelpRounded";
 
 import api, { getErrorMessage } from "../../api/axios";
-import { getSession } from "../../utils/auth";
+import { getSession, logout } from "../../utils/auth";
 import { campusDateOf, formatDate } from "../../utils/dates";
-import StudentSidebar from "../student/StudentSidebar";
-import FacultySidebar from "../faculty/FacultySidebar";
+import AppLayout from "../../components/app/AppLayout";
 import ChangePasswordCard from "../../components/ChangePasswordCard";
 import LoadError from "../../components/LoadError";
 import HelpFaq from "../../components/HelpFaq";
@@ -151,8 +151,6 @@ export default function SettingsPage() {
   const officeContact = account?.officeContact || "the Community Service office";
   const current = STEPS[step];
 
-  // Students get the student sidebar; faculty and approvers the faculty one
-  const sidebar = role === "student" ? <StudentSidebar active="settings" /> : <FacultySidebar active="settings" />;
 
   // ---- Card contents ----
   const accountCard = !account ? (
@@ -228,8 +226,7 @@ export default function SettingsPage() {
   const content = { account: accountCard, password: passwordCard, help: helpCard }[current.key];
 
   return (
-    <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3 }}>
-      {sidebar}
+    <AppLayout active="settings">
 
       {/* MAIN AREA - dark green like the login page */}
       <Box
@@ -243,9 +240,21 @@ export default function SettingsPage() {
           overflow: "hidden",
         }}
       >
-        <Typography variant="h5" sx={{ fontWeight: 700, color: GREEN, mb: 0.5 }}>
-          Settings &amp; Help
-        </Typography>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 2 }}>
+          <Typography variant="h5" sx={{ fontWeight: 700, color: GREEN, mb: 0.5 }}>
+            Settings &amp; Help
+          </Typography>
+          {/* Phones have no sidebar, so Log out lives here */}
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<LogoutRoundedIcon />}
+            onClick={() => logout()}
+            sx={{ display: { xs: "inline-flex", md: "none" }, textTransform: "none", borderRadius: "12px", color: GREEN, borderColor: GREEN, flexShrink: 0 }}
+          >
+            Log out
+          </Button>
+        </Box>
         <Typography variant="body2" sx={{ color: "#6B7280", mb: 2 }}>
           Use the arrows (or your keyboard's arrow keys) to move between cards.
         </Typography>
@@ -332,6 +341,6 @@ export default function SettingsPage() {
           ))}
         </Box>
       </Box>
-    </Box>
+    </AppLayout>
   );
 }

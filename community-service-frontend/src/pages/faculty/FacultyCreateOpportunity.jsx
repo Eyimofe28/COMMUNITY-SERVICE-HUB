@@ -40,7 +40,7 @@ import {
 } from "@mui/material";
 
 import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
-import FacultySidebar from "./FacultySidebar";
+import AppLayout from "../../components/app/AppLayout";
 import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
 import { OPPORTUNITY_TYPES, suggestType } from "../../utils/opportunityTypes";
 import {
@@ -269,9 +269,7 @@ export default function FacultyCreateOpportunity() {
   };
 
   return (
-      <Box sx={{ height: "100vh", bgcolor: "#F5F5F7", display: "flex", gap: 2, paddingLeft: 3}}>
-
-      <FacultySidebar active={mode === "create" ? "create" : "dashboard"} />
+    <AppLayout active={mode === "create" ? "create" : "dashboard"}>
 
       <Box
         sx={{
@@ -529,6 +527,6 @@ export default function FacultyCreateOpportunity() {
         )}
       </Box>
 
-    </Box>
+    </AppLayout>
   );
 }
