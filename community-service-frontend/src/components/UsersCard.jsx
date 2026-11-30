@@ -3,6 +3,7 @@
 // -----------------------------------------------------------------------------
 // Lists every account with its role and status. Filter by role with the tabs,
 // search by name or email, and promote/demote faculty with the Approver switch.
+// Students have a "View hours" link to their record on the Student Hours page.
 //
 // Promoting/demoting takes effect immediately (roles are read from the database
 // on every request). A promoted approver keeps managing the opportunities they
@@ -12,6 +13,7 @@
 // =============================================================================
 
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Box,
   Paper,
@@ -67,6 +69,7 @@ export default function UsersCard({ fill = false }) {
   const [savingId, setSavingId] = useState(null);
   // Action results are toasts; a failed load shows an error card with Try again
   const feedback = useFeedback();
+  const navigate = useNavigate();
   const [loadError, setLoadError] = useState("");
 
   const loadUsers = async () => {
@@ -217,6 +220,9 @@ export default function UsersCard({ fill = false }) {
                 {/* Transfer status - students only */}
                 {u.Role === "student" && (
                   <Box sx={{ display: "flex", gap: 1 }}>
+                    <Button size="small" onClick={() => navigate(`/admin/hours?student=${u.User_ID}`)} sx={{ textTransform: "none", color: "#0B3D2E" }}>
+                      View hours
+                    </Button>
                     {u.Transfer_Status === "pending" ? (
                       <>
                         <Button size="small" variant="contained" disabled={savingId !== null} onClick={() => setTransfer(u, "confirmed")}

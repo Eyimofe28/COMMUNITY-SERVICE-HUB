@@ -6,6 +6,8 @@ const { isAdmin } = require("../middleware/roleMiddleware");
 const adminController = require("../controllers/adminController");
 const accountApproval = require("../controllers/accountApprovalController");
 const statistics = require("../controllers/statisticsController");
+const studentHours = require("../controllers/studentHoursController");
+const dataBrowser = require("../controllers/dataBrowserController");
 
 // List admins
 router.get("/admins", auth, isAdmin, adminController.getAdmins);
@@ -64,6 +66,14 @@ router.get("/settings/required-hours", auth, isAdmin, accountApproval.getRequire
 
 // Statistics dashboard (aggregated participation; ?period=fall-2026 | all)
 router.get("/statistics", auth, isAdmin, statistics.getStatistics);
+
+// Student Hours: each student's completed hours (graduation clearance)
+router.get("/students/hours", auth, isAdmin, studentHours.listStudentHours);
+router.get("/students/:userId/hours", auth, isAdmin, studentHours.getStudentHours);
+
+// Read-only data browser (whitelisted tables and columns; no editing)
+router.get("/data", auth, isAdmin, dataBrowser.listTables);
+router.get("/data/:table", auth, isAdmin, dataBrowser.getTableRows);
 router.put("/settings/required-hours", auth, isAdmin, accountApproval.updateRequiredHours);
 router.patch("/students/:userId/transfer", auth, isAdmin, accountApproval.setTransferStatus);
 

@@ -25,6 +25,8 @@ import ApproverDashboard from "./pages/approver/ApproverDashboard";
 import AdminStatistics from "./pages/admin/AdminStatistics";
 import AdminSettings from "./pages/admin/AdminSettings";
 import { AdminAccounts, AdminUsers, AdminOpportunities } from "./pages/admin/AdminPages";
+import AdminStudentHours from "./pages/admin/AdminStudentHours";
+import AdminData from "./pages/admin/AdminData";
 import SettingsPage from "./pages/settings/SettingsPage";
 
 // Shorthand: a page only the given roles may open
@@ -71,7 +73,9 @@ function App() {
           <Route path="/admin/dashboard" element={only(["admin"], <AdminStatistics />)} />
           <Route path="/admin/accounts" element={only(["admin"], <AdminAccounts />)} />
           <Route path="/admin/users" element={only(["admin"], <AdminUsers />)} />
+          <Route path="/admin/hours" element={only(["admin"], <AdminStudentHours />)} />
           <Route path="/admin/opportunities" element={only(["admin"], <AdminOpportunities />)} />
+          <Route path="/admin/data" element={only(["admin"], <AdminData />)} />
           <Route path="/admin/settings" element={only(["admin"], <AdminSettings />)} />
 
           {/* Unknown address -> welcome page */}
