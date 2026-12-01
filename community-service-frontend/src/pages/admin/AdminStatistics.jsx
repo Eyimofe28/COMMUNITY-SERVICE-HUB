@@ -425,6 +425,74 @@ function EngagementCard({ engagement, periodLabelText }) {
 }
 
 // ---------- Needs attention (links to the other admin pages) ----------
+// Graduation cohorts (G3): students per expected graduation term, how many met
+// their requirement and how many are at risk. Counts of EVERY student in the
+// group (not a sample), so no confidence range; groups under 5 show "<5" and
+// hide their met / at-risk numbers. Each term links to Student Hours filtered.
+function GraduationCard({ graduation }) {
+  const navigate = useNavigate();
+  const g = graduation;
+  const open = (key) => navigate(`/admin/hours?grad=${key}`);
+  const hidden = (c) => c.students === "<5";
+  return (
+    <ChartCard
+      title="Graduating students"
+      subtitle={'By expected graduation term · counts of everyone, groups under 5 show as "<5"'}
+      table={
+        <DataTable
+          columns={[
+            { key: "label", label: "Term" },
+            { key: "students", label: "Students", numeric: true },
+            { key: "met", label: "Met requirement", numeric: true },
+            { key: "atRisk", label: "At risk", numeric: true },
+          ]}
+          rows={[
+            ...g.cohorts.map((c) => ({ label: c.label, students: fmt(c.students), met: c.met ?? "Hidden (<5)", atRisk: c.atRisk ?? "Hidden (<5)" })),
+            { label: "Not set", students: fmt(g.notSet), met: "-", atRisk: "-" },
+            { label: "Term passed, not met", students: fmt(g.termPassed), met: "-", atRisk: "-" },
+          ]}
+        />
+      }
+    >
+      {g.cohorts.length === 0 ? (
+        <Typography variant="body2" sx={{ color: CHART.inkMuted }}>No students have set an upcoming graduation term yet.</Typography>
+      ) : (
+        g.cohorts.map((c) => (
+          <Box key={c.key} component="button" type="button" onClick={() => open(c.key)}
+            aria-label={`${c.label}: ${hidden(c) ? "fewer than 5 students" : `${c.met} of ${c.students} met the requirement, ${c.atRisk} at risk`}. Open on Student Hours.`}
+            sx={{ all: "unset", display: "block", width: "100%", boxSizing: "border-box", cursor: "pointer", borderRadius: "10px", px: 1, py: 1, mx: -1,
+              "&:hover, &:focus-visible": { bgcolor: "#F3F8F6" }, "&:focus-visible": { outline: `2px solid ${CHART.accent}` } }}>
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 1, mb: 0.75 }}>
+              <Typography variant="body2" sx={{ fontWeight: 700, color: CHART.ink }}>{c.label}</Typography>
+              <Typography variant="body2" sx={{ color: CHART.inkSecondary, fontVariantNumeric: "tabular-nums" }}>
+                {hidden(c) ? "<5 students" : <><strong>{fmt(c.met)}</strong> of {fmt(c.students)} met</>}
+              </Typography>
+            </Box>
+            {!hidden(c) && (
+              <>
+                {/* No bar when the met count is withheld ("<5"): an empty bar would read as 0 */}
+                {typeof c.met === "number" && (
+                  <LinearProgress variant="determinate" value={(c.met / c.students) * 100}
+                    sx={{ height: 6, borderRadius: 3, bgcolor: CHART.track, "& .MuiLinearProgress-bar": { bgcolor: CHART.accent, borderRadius: 3 } }} />
+                )}
+                {c.atRisk !== 0 && (
+                  <Typography variant="caption" sx={{ color: "#B91C1C", fontWeight: 600, display: "flex", alignItems: "center", gap: 0.5, mt: 0.5 }}>
+                    <WarningAmberRoundedIcon sx={{ fontSize: 14 }} aria-hidden="true" /> {fmt(c.atRisk)} at risk
+                  </Typography>
+                )}
+              </>
+            )}
+          </Box>
+        ))
+      )}
+      <Typography variant="caption" sx={{ color: CHART.inkMuted, display: "block", mt: 1.5 }}>
+        Not set: {fmt(g.notSet)} · Term passed, not met: {fmt(g.termPassed)} · At risk = needs more than {fmt(g.atRiskLimit)} h per
+        semester left
+      </Typography>
+    </ChartCard>
+  );
+}
+
 function NeedsAttention() {
   const navigate = useNavigate();
   const [items, setItems] = useState(null);
@@ -666,7 +734,10 @@ export default function AdminStatistics() {
               <OpportunityTable rows={data.opportunities} periodKey={data.period.key} />
               <NeedsAttention />
             </Box>
-            <EngagementCard engagement={data.engagement} periodLabelText={data.period.label} />
+            <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 3, minWidth: 0 }}>
+              <EngagementCard engagement={data.engagement} periodLabelText={data.period.label} />
+              {data.graduation && <GraduationCard graduation={data.graduation} />}
+            </Box>
           </Box>
         </Box>
       )}
