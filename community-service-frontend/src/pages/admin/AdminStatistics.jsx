@@ -227,7 +227,7 @@ function OpportunityTable({ rows, periodKey }) {
     setSort((s) => ({ key, dir: s.key === key && s.dir === "desc" ? "asc" : "desc" }));
 
   return (
-    <Paper elevation={0} sx={card}>
+    <Paper elevation={0} sx={{ ...card, display: "flex", flexDirection: "column" }}>
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 2, flexWrap: "wrap", mb: 2 }}>
         <Box>
           <Typography variant="h6" sx={{ fontWeight: 700 }}>
@@ -254,7 +254,9 @@ function OpportunityTable({ rows, periodKey }) {
       {rows.length === 0 ? (
         <Typography sx={{ color: CHART.inkMuted, py: 3, textAlign: "center" }}>No approved opportunities in this period.</Typography>
       ) : (
-        <Box sx={{ overflowX: "auto", maxHeight: 440, overflowY: "auto" }}>
+        // Laptops: the list fills the card (at least 440px), so the card can match
+        // Student engagement's height and show more rows instead of a gap
+        <Box sx={{ overflowX: "auto", overflowY: "auto", maxHeight: { xs: 440, lg: "none" }, flex: { lg: "1 1 0" }, minHeight: { lg: 440 } }}>
           <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: 14, minWidth: 640 }}>
             <thead>
               <tr>
@@ -730,18 +732,33 @@ export default function AdminStatistics() {
           </Box>
 
           {/* R4 table + needs attention (left) | R5 engagement (right) */}
-          {/* Both columns are the same height; the last card in each fills the rest,
-              so Needs attention and Graduating students end on the same line */}
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 2fr) minmax(0, 1fr)" }, gap: 3, alignItems: "stretch" }}>
+          {/* Laptops: a 2x2 grid - Opportunities | Student engagement, then
+              Needs attention | Graduating students. Each row is as tall as its
+              taller card, so the cards line up at the top AND bottom (each card
+              fills its cell). Phones: one column in the order written here. */}
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 2fr) minmax(0, 1fr)" },
+              gap: 3,
+              "& > *": { minWidth: 0, display: "flex", flexDirection: "column", "& > *": { flex: 1 } },
+            }}
+          >
             {/* The wide opportunity table scrolls sideways inside its own card */}
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0, "& > :last-child": { flex: { lg: 1 } } }}>
+            <Box sx={{ gridColumn: { lg: 1 }, gridRow: { lg: 1 } }}>
               <OpportunityTable rows={data.opportunities} periodKey={data.period.key} />
+            </Box>
+            <Box sx={{ gridColumn: { lg: 1 }, gridRow: { lg: 2 } }}>
               <NeedsAttention />
             </Box>
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0, "& > :last-child": { flex: { lg: 1 } } }}>
+            <Box sx={{ gridColumn: { lg: 2 }, gridRow: { lg: 1 } }}>
               <EngagementCard engagement={data.engagement} periodLabelText={data.period.label} />
-              {data.graduation && <GraduationCard graduation={data.graduation} />}
             </Box>
+            {data.graduation && (
+              <Box sx={{ gridColumn: { lg: 2 }, gridRow: { lg: 2 } }}>
+                <GraduationCard graduation={data.graduation} />
+              </Box>
+            )}
           </Box>
         </Box>
       )}
