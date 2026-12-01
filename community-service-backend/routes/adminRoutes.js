@@ -9,6 +9,7 @@ const statistics = require("../controllers/statisticsController");
 const studentHours = require("../controllers/studentHoursController");
 const dataBrowser = require("../controllers/dataBrowserController");
 const gradTerm = require("../controllers/gradTermController");
+const { passwordResetLimiter } = require("../middleware/rateLimiters");
 
 // List admins
 router.get("/admins", auth, isAdmin, adminController.getAdmins);
@@ -24,7 +25,7 @@ router.delete("/admins/:userId", auth, isAdmin, adminController.removeAdmin);
 router.get("/users", auth, isAdmin, adminController.getAllUsers);
 
 // Reset a student's or faculty member's password to a temporary one (A1)
-router.post("/users/:userId/reset-password", auth, isAdmin, adminController.resetUserPassword);
+router.post("/users/:userId/reset-password", auth, isAdmin, passwordResetLimiter, adminController.resetUserPassword);
 
 // View all opportunities
 router.get("/opportunities", auth, isAdmin, adminController.getAllOpportunities);

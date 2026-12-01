@@ -121,7 +121,8 @@ let savedSettings;       // app_settings rows to restore afterwards
 before(async () => {
     // Start the backend on its own port
     server = spawn(process.execPath, [path.join(__dirname, "..", "server.js")], {
-        env: { ...process.env, PORT: String(PORT) },
+        // Rate limits stay on but x100, so the suite's many fast requests pass
+        env: { ...process.env, PORT: String(PORT), RATE_LIMIT_MULTIPLIER: "100" },
         stdio: ["ignore", "ignore", "pipe"],
     });
     for (let i = 0; i < 60; i++) {
@@ -713,6 +714,8 @@ describe("Announcements", () => {
 
     test("empty messages, non-owners and students cannot post", async () => {
         assert.equal((await api("POST", `/communication/${eventId}`, { token: u.faculty1.token, body: { message: "   " } })).status, 400);
+        const long = await api("POST", `/communication/${eventId}`, { token: u.faculty1.token, body: { message: "x".repeat(2001) } });
+        assert.equal(long.status, 400, "announcements are capped at 2000 characters");
         assert.equal((await api("POST", `/communication/${eventId}`, { token: u.faculty2.token, body: { message: "Hi" } })).status, 403);
         assert.equal((await api("POST", `/communication/${eventId}`, { token: u.student1.token, body: { message: "Hi" } })).status, 403);
     });
@@ -1338,6 +1341,18 @@ describe("Server hardening", () => {
         const res = await api("GET", "/health");
         assert.equal(res.status, 200);
         assert.equal(res.body.database, "connected");
+    });
+
+    test("every API request is rate limited, writes per user as well", async () => {
+        const policy = (res) => res.headers.get("ratelimit-policy") || "";
+        // General limit: 300 per 5 minutes (x100 in tests) on any API request
+        assert.match(policy(await api("GET", "/auth/me", { token: u.student1.token })), /w=300/);
+        // Per-user write limits (1 hour windows)
+        assert.match(policy(await api("POST", "/opportunity/create", { token: u.faculty1.token, body: {} })), /w=3600/);
+        assert.match(policy(await api("POST", "/communication/999999", { token: u.faculty1.token, body: { message: "Hi" } })), /w=3600/);
+        assert.match(policy(await api("POST", "/opportunity/register/999999", { token: u.student1.token })), /w=3600/);
+        // Change password: 15-minute window
+        assert.match(policy(await api("POST", "/auth/change-password", { token: u.student1.token, body: {} })), /w=900/);
     });
 
     test("security headers are set and the framework is not advertised", async () => {
