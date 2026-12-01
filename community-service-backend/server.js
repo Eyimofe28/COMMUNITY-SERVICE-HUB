@@ -19,6 +19,7 @@ const communicationRoutes = require("./routes/communicationRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 
 const db = require('./config/db');
+const { apiLimiter } = require('./middleware/rateLimiters');
 
 // SECURITY: refuse to start without a signing secret - otherwise login tokens
 // could not be issued or verified safely.
@@ -28,6 +29,10 @@ if (!process.env.JWT_SECRET) {
 }
 
 const app = express();
+
+// Behind a reverse proxy (e.g. Apache in front of the backend, X1) set
+// TRUST_PROXY=1 in .env so rate limits see each visitor's IP, not the proxy's.
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
 
 // ----- GLOBAL MIDDLEWARE -----
 // SECURITY: helmet sets standard protective HTTP headers (e.g. no MIME sniffing,
@@ -67,6 +72,8 @@ app.get("/api/health", async (req, res) => {
 });
 
 // ----- ROUTES -----
+// SECURITY: a general limit per IP on every API request (rateLimiters.js)
+app.use("/api", apiLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/opportunity", opportunityRoutes);
 app.use("/api/communication", communicationRoutes);

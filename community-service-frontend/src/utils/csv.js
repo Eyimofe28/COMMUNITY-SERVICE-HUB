@@ -7,8 +7,14 @@
 // directly (UTF-8 with a byte-order mark so names with accents stay intact).
 // =============================================================================
 
+// SECURITY (CSV / formula injection): a text cell starting with = + - @ tab or
+// carriage return would run as a formula when the file is opened in Excel (e.g.
+// a name typed as =HYPERLINK(...)). Those cells get a leading apostrophe, which
+// Excel shows as plain text. Real numbers (12.5, -3) are left alone.
+const neutralise = (s) => (/^[=+\-@\t\r]/.test(s) && !/^[-+]?\d+(\.\d+)?$/.test(s) ? `'${s}` : s);
+
 const quote = (value) => {
-  const s = value === null || value === undefined ? "" : String(value);
+  const s = neutralise(value === null || value === undefined ? "" : String(value));
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 

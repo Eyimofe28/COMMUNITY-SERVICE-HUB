@@ -17,14 +17,14 @@
 const express = require('express');
 const router = express.Router();
 const auth = require('../middleware/authMiddleware');
-const { loginLimiter, signupLimiter } = require('../middleware/rateLimiters');
+const { loginLimiter, signupLimiter, passwordChangeLimiter } = require('../middleware/rateLimiters');
 const { signup, login, changePassword, me, gradTermOptions } = require('../controllers/authController');
 const { updateMyGradTerm } = require('../controllers/gradTermController');
 const { isStudent } = require('../middleware/roleMiddleware');
 
 router.post('/signup', signupLimiter, signup);
 router.post('/login', loginLimiter, login);
-router.post('/change-password', auth.allowingPasswordChange, changePassword);
+router.post('/change-password', auth.allowingPasswordChange, passwordChangeLimiter, changePassword);
 router.get('/me', auth.allowingPasswordChange, me);
 router.put('/grad-term', auth, isStudent, updateMyGradTerm);
 router.get('/grad-terms', gradTermOptions);

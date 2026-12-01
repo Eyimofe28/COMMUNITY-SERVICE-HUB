@@ -340,6 +340,9 @@ async function decideOpportunity({ opportunityId, deciderId, status, rejectionRe
     if (status === "Rejected" && (typeof rejectionReason !== "string" || rejectionReason.trim() === "")) {
         return { code: 400, body: { message: "Rejection reason is required when rejecting." } };
     }
+    if (status === "Rejected" && rejectionReason.trim().length > 500) {
+        return { code: 400, body: { message: "Rejection reason can be at most 500 characters." } };
+    }
 
     // 7. Approve or reject. "AND Approval_Status = 'Pending'" makes this safe if
     //    two people act at the same moment - only the first one counts.

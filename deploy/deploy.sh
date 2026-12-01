@@ -28,6 +28,11 @@ for f in community-service-backend/.env community-service-frontend/.env.producti
   fi
 done
 
+# SECURITY: the secrets files (database password, token signing key, HTTPS key)
+# are readable by this account only - not by other users on the shared server
+chmod 600 community-service-backend/.env community-service-frontend/.env.production.local
+[ -f community-service-backend/ssl/key.pem ] && chmod 600 community-service-backend/ssl/key.pem
+
 echo "==> Pulling latest code"
 git pull --ff-only
 

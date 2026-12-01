@@ -19,17 +19,19 @@ const auth = require("../middleware/authMiddleware");
 const { isFacultyOrApprover, isApprover, isRegularFaculty, isStudent } = require("../middleware/roleMiddleware");
 
 const opportunityController = require("../controllers/opportunityController");
+// Per-user limits on actions that write data (middleware/rateLimiters.js)
+const { opportunityWriteLimiter, registrationLimiter } = require("../middleware/rateLimiters");
 
 // Faculty creates an opportunity (saved as "Pending" until an approver decides).
 // isRegularFaculty: faculty only, and NOT approvers (approvers review, they don't create).
-router.post("/create", auth, isRegularFaculty, opportunityController.createOpportunity);
+router.post("/create", auth, isRegularFaculty, opportunityWriteLimiter, opportunityController.createOpportunity);
 
 // Limits for the Create / Edit form (e.g. the most students an event can take)
 router.get("/limits", auth, isFacultyOrApprover, opportunityController.getFormLimits);
 
 // Faculty manage their OWN opportunities (approvers too, for ones they created):
 // edit a Pending one / edit + resubmit a Rejected one (F1, F2)
-router.put("/:id", auth, isFacultyOrApprover, opportunityController.updateOpportunity);
+router.put("/:id", auth, isFacultyOrApprover, opportunityWriteLimiter, opportunityController.updateOpportunity);
 // withdraw (delete) a Pending or Rejected one (F1)
 router.delete("/:id", auth, isFacultyOrApprover, opportunityController.withdrawOpportunity);
 // cancel an Approved one before it starts, with a reason for students (F1)
@@ -57,10 +59,10 @@ router.get("/pending", auth, isApprover, opportunityController.listPending);
 router.get("/my-submissions", auth, isFacultyOrApprover, opportunityController.listMySubmissions);
 
 // Student registers for an opportunity
-router.post("/register/:id", auth, isStudent, opportunityController.registerForOpportunity);
+router.post("/register/:id", auth, isStudent, registrationLimiter, opportunityController.registerForOpportunity);
 
 // Student unregisters for an opportunity
-router.delete("/unregister/:id", auth, isStudent, opportunityController.unregisterFromOpportunity);
+router.delete("/unregister/:id", auth, isStudent, registrationLimiter, opportunityController.unregisterFromOpportunity);
 
 // Faculty retrieves all registered students for an opportunity
 router.get("/:id/registrations", auth, isFacultyOrApprover, opportunityController.getRegistrations);

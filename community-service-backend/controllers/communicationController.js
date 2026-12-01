@@ -1,5 +1,7 @@
 const db = require("../config/db");
 
+const MAX_MESSAGE_LENGTH = 2000;
+
 exports.postMessage = async (req, res) => {
     try {
         const facultyId = req.user.userId;
@@ -8,6 +10,10 @@ exports.postMessage = async (req, res) => {
 
         if (typeof message !== "string" || !message.trim()) {
             return res.status(400).json({ message: "Message content is required." });
+        }
+        // Input validation: announcements are short updates (2000 characters at most)
+        if (message.trim().length > MAX_MESSAGE_LENGTH) {
+            return res.status(400).json({ message: `Announcements can be at most ${MAX_MESSAGE_LENGTH} characters.` });
         }
 
         if (!/^\d+$/.test(String(opportunityId))) {
