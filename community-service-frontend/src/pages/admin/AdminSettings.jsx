@@ -37,6 +37,7 @@ import AdminLayout from "../../components/admin/AdminLayout";
 import OfficeContactCard from "../../components/OfficeContactCard";
 import RequiredHoursCard from "../../components/RequiredHoursCard";
 import MaxCapacityCard from "../../components/MaxCapacityCard";
+import AtRiskCard from "../../components/AtRiskCard";
 import SemesterDatesCard from "../../components/SemesterDatesCard";
 import PasswordField from "../../components/PasswordField";
 
@@ -129,13 +130,15 @@ export default function AdminSettings() {
     <AdminLayout
       active="settings"
       title="Settings"
-      subtitle="Office contact, hours requirement, student limit, semester dates and admin access"
+      subtitle="Office contact, hours requirement, student limit, at-risk limit, semester dates and admin access"
     >
-      {/* Row 1: office contact | service hours requirement (009) | student limit (010) */}
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" }, gap: 3, mb: 3, alignItems: "stretch", "& > .MuiPaper-root": { mb: 0, boxShadow: "0 1px 2px rgba(11,61,46,0.06)" } }}>
+      {/* Row 1: office contact | service hours requirement (009) | student limit (010) |
+          at-risk limit (013) - two by two, four across on very wide screens */}
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))", xl: "repeat(4, minmax(0, 1fr))" }, gap: 3, mb: 3, alignItems: "stretch", "& > .MuiPaper-root": { mb: 0, boxShadow: "0 1px 2px rgba(11,61,46,0.06)" } }}>
         <OfficeContactCard />
         <RequiredHoursCard />
         <MaxCapacityCard />
+        <AtRiskCard />
       </Box>
 
       {/* Semester months for the Dashboard (migration 011), full width */}
