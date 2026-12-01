@@ -76,7 +76,8 @@ function confidenceOf(ci, value, kind = "rate") {
 
 // The label: quiet text for High / Moderate, an amber flag for Low. The exact
 // range is in its tooltip (and in the Table views / CSV).
-function Confidence({ ci, value, kind = "rate", records, suffix = "%" }) {
+// wrap: let the Low pill break onto two lines in narrow spots (e.g. a small tile)
+function Confidence({ ci, value, kind = "rate", records, suffix = "%", wrap = false }) {
   const level = confidenceOf(ci, value, kind);
   if (!level) return null;
   const tip = `95% range ${range(ci, suffix)}${records ? ` (from ${records} records)` : ""}`;
@@ -98,7 +99,9 @@ function Confidence({ ci, value, kind = "rate", records, suffix = "%" }) {
             color: "#92400E",
             fontSize: 12,
             fontWeight: 600,
-            whiteSpace: "nowrap",
+            whiteSpace: wrap ? "normal" : "nowrap",
+            maxWidth: "100%",
+            lineHeight: 1.3,
             outline: "none",
             "&:focus-visible": { boxShadow: "0 0 0 2px #FDE68A" },
           }}
@@ -392,8 +395,7 @@ function EngagementCard({ engagement, periodLabelText }) {
           ["Median hours", e.medianHoursPerActiveStudent],
         ].map(([label, value]) => (
           <Box key={label} sx={{ bgcolor: "#F3F8F6", borderRadius: "12px", p: 1.5, minWidth: 0,
-            // A narrow tile wraps the confidence chip instead of letting it spill out
-            "& .MuiChip-root": { maxWidth: "100%", height: "auto", py: 0.25 }, "& .MuiChip-label": { whiteSpace: "normal" } }}>
+          }}>
             <Typography variant="caption" sx={{ color: CHART.inkSecondary }}>
               {label}
             </Typography>
@@ -402,7 +404,7 @@ function EngagementCard({ engagement, periodLabelText }) {
               {value === null ? (e.activeStudents === "<5" ? "<5" : "-") : fmt(value)}
             </Typography>
             {label === "Median hours" && e.medianHoursCI && (
-              <Confidence ci={e.medianHoursCI} value={value} kind="hours" suffix=" h" />
+              <Confidence ci={e.medianHoursCI} value={value} kind="hours" suffix=" h" wrap />
             )}
           </Box>
         ))}
@@ -728,13 +730,15 @@ export default function AdminStatistics() {
           </Box>
 
           {/* R4 table + needs attention (left) | R5 engagement (right) */}
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 2fr) minmax(0, 1fr)" }, gap: 3, alignItems: "start" }}>
+          {/* Both columns are the same height; the last card in each fills the rest,
+              so Needs attention and Graduating students end on the same line */}
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 2fr) minmax(0, 1fr)" }, gap: 3, alignItems: "stretch" }}>
             {/* The wide opportunity table scrolls sideways inside its own card */}
-            <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 3, minWidth: 0 }}>
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0, "& > :last-child": { flex: { lg: 1 } } }}>
               <OpportunityTable rows={data.opportunities} periodKey={data.period.key} />
               <NeedsAttention />
             </Box>
-            <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 3, minWidth: 0 }}>
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0, "& > :last-child": { flex: { lg: 1 } } }}>
               <EngagementCard engagement={data.engagement} periodLabelText={data.period.label} />
               {data.graduation && <GraduationCard graduation={data.graduation} />}
             </Box>
