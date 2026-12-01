@@ -1,26 +1,46 @@
 // =============================================================================
-// Statistics demo data - DEVELOPMENT DATABASE ONLY
+// Demo data - for the development database, and (with --live) for showing the
+// project on the live server before handoff
 // -----------------------------------------------------------------------------
-// Fills the dev database with realistic participation so the admin statistics
-// dashboard has something to show: ~45 students (some transfer), 3 faculty and
-// an approver, and opportunities across Fall 2025 - Spring 2027 with
-// registrations, attendance and hours.
+// Realistic participation so every page has something to show: ~45 students
+// (some transfer), 3 faculty and an approver, opportunities across Fall 2025 -
+// Spring 2027 with registrations, attendance and hours, announcements,
+// expected graduation terms (with a few recent moves) and items that need an
+// admin's attention.
 //
-//   npm run db:demo-stats            add the demo data (replaces earlier demo data)
-//   npm run db:demo-stats -- --remove  remove it again
+//   npm run db:demo-stats                      dev: add (replaces earlier demo data)
+//   npm run db:demo-stats -- --logins          dev: also set presentation logins
+//   npm run db:demo-stats -- --remove          dev: remove it again
+//   npm run db:demo-stats -- --live            LIVE: add, with presentation logins
+//   npm run db:demo-stats -- --live --remove   LIVE: remove every demo row (do this
+//                                              before handing the site over - D4)
+//
+// Presentation logins (asked on --live, optional on dev with --logins): you type
+// one password (hidden, twice; it must meet the password rules) and it is set on
+//   demo.stats.student21@mvsu.edu   a student part-way through their hours
+//   demo.stats.faculty1@mvsu.edu    faculty (Renee Whitfield)
+//   demo.stats.approver@mvsu.edu    approver (Harold Benning)
+//   demo.stats.admin@mvsu.edu       an admin account created for the demo
+// The password is never stored or printed - only its bcrypt hash is saved.
+//
+// --live safety: needs an interactive terminal, shows which database host it
+// will change, and only continues after you type DEMO.
 //
 // Everything it creates uses emails "demo.stats.*@mvsu.edu"; deleting those
 // accounts removes their opportunities, registrations and attendance too
-// (ON DELETE CASCADE). Refuses to run unless DB_ENVIRONMENT=development, so it
-// can never touch the live database. Random numbers use a fixed seed, so every
-// run produces the same data.
+// (ON DELETE CASCADE). Without --live it refuses to run unless
+// DB_ENVIRONMENT=development. Random numbers use a fixed seed, so every run
+// produces the same data.
 // =============================================================================
 
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, "..", ".env"), quiet: true });
 
 const db = require("../config/db");
-const { hashPassword, generatePassword } = require("../utils/passwordPolicy");
+const readline = require("readline");
+const { hashPassword, generatePassword, validatePassword } = require("../utils/passwordPolicy");
+const { getSemesterBounds } = require("../utils/settings");
+const { studentTermOptions } = require("../utils/gradTerm");
 const { todayOnCampus, addDays } = require("../utils/dates");
 
 const EMAIL = (name) => `demo.stats.${name}@mvsu.edu`;
@@ -69,26 +89,101 @@ const SEMESTERS = [
     ["2027-01-20", "2027-03-12", 3],  // Spring 2027 (upcoming)
 ];
 
+const LIVE = process.argv.includes("--live");
+const REMOVE = process.argv.includes("--remove");
+const WANT_LOGINS = LIVE || process.argv.includes("--logins");
+
+// Asks a question in the terminal; hidden = do not echo what is typed
+function ask(question, { hidden = false } = {}) {
+    return new Promise((resolve) => {
+        const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+        if (hidden) {
+            rl._writeToOutput = (s) => {
+                if (s.includes(question)) rl.output.write(s);
+            };
+        }
+        rl.question(question, (answer) => {
+            rl.close();
+            if (hidden) process.stdout.write("\n");
+            resolve(answer);
+        });
+    });
+}
+
+// The database host from DATABASE_URL (never the password)
+function databaseHost() {
+    try {
+        return new URL(process.env.DATABASE_URL).host;
+    } catch {
+        return "(unknown)";
+    }
+}
+
+// Presentation password: typed twice, must meet the password rules
+async function askPassword() {
+    for (;;) {
+        const first = await ask("Password for the 4 presentation logins: ", { hidden: true });
+        const problem = validatePassword(first);
+        if (problem) {
+            console.log(problem);
+            continue;
+        }
+        if ((await ask("Type it again: ", { hidden: true })) !== first) {
+            console.log("They don't match - try again.");
+            continue;
+        }
+        return first;
+    }
+}
+
 async function removeDemo(client) {
     const { rowCount } = await client.query('DELETE FROM users WHERE "Email" LIKE $1', [PATTERN]);
     return rowCount;
 }
 
 async function main() {
-    if (process.env.DB_ENVIRONMENT !== "development") {
+    if (!LIVE && process.env.DB_ENVIRONMENT !== "development") {
         console.log("Refusing to run: DB_ENVIRONMENT is not 'development' in community-service-backend/.env.");
-        console.log("This script is for the development database only.");
+        console.log("To add or remove demo data on the LIVE database, run it with --live.");
         process.exitCode = 1;
+        await db.end();
         return;
     }
+    if (LIVE) {
+        if (!process.stdin.isTTY) {
+            console.log("Refusing to run: --live needs an interactive terminal (it asks you to confirm).");
+            process.exitCode = 1;
+            await db.end();
+            return;
+        }
+        console.log(`This will ${REMOVE ? "REMOVE all demo data from" : "ADD demo data (replacing earlier demo data) to"} the database at:`);
+        console.log(`  ${databaseHost()}`);
+        console.log("Only accounts with emails demo.stats.*@mvsu.edu are touched.");
+        if ((await ask('Type DEMO to continue: ')).trim() !== "DEMO") {
+            console.log("Cancelled - nothing was changed.");
+            await db.end();
+            return;
+        }
+    }
+    // Dev only: DEMO_PASSWORD can supply it without the prompt (e.g. scripted checks);
+    // --live always asks in the terminal
+    const envPassword = !LIVE && process.env.DEMO_PASSWORD;
+    if (envPassword && validatePassword(envPassword)) {
+        console.log(`DEMO_PASSWORD: ${validatePassword(envPassword)}`);
+        process.exitCode = 1;
+        await db.end();
+        return;
+    }
+    const presentationPassword = REMOVE || !WANT_LOGINS ? null : envPassword || (await askPassword());
 
     const client = await db.connect();
     try {
         await client.query("BEGIN");
         const removed = await removeDemo(client);
-        if (process.argv.includes("--remove")) {
+        if (REMOVE) {
             await client.query("COMMIT");
-            console.log(`Removed ${removed} demo accounts (and their opportunities, registrations and attendance).`);
+            console.log(`Removed ${removed} demo accounts (and their opportunities, registrations, attendance,`);
+            console.log("announcements and graduation history).");
             return;
         }
 
@@ -204,13 +299,84 @@ async function main() {
             await client.query('UPDATE student SET "Service_Hours_Total" = $1 WHERE "User_ID" = $2', [s.hours, s.id]);
         }
 
+        // ---- Announcements on upcoming opportunities (Announcements pages) ----
+        const { rows: upcoming } = await client.query(
+            `SELECT o."Opportunity_ID", o."Faculty_ID", o."Title", o."Location" FROM opportunity o
+             JOIN users u ON u."User_ID" = o."Faculty_ID"
+             WHERE u."Email" LIKE $1 AND o."Approval_Status" = 'Approved' AND o."Date" >= $2
+             ORDER BY o."Date" LIMIT 6`,
+            [PATTERN, today]
+        );
+        let announcements = 0;
+        for (const o of upcoming) {
+            for (const [message, daysAgo] of [
+                [`Thanks for signing up for ${o.Title}! We'll meet at ${o.Location} - please arrive 10 minutes early.`, 6],
+                ["Reminder: wear comfortable shoes and bring a water bottle. Gloves and supplies are provided.", 1],
+            ]) {
+                await client.query(
+                    `INSERT INTO communication ("Opportunity_ID", "Faculty_ID", "Message_Content", "Timestamp")
+                     VALUES ($1, $2, $3, now() - make_interval(days => $4))`,
+                    [o.Opportunity_ID, o.Faculty_ID, message, daysAgo]
+                );
+                announcements++;
+            }
+        }
+
+        // ---- Expected graduation terms (Student Hours, Dashboard, planner) ----
+        // Spread over the next four terms; every fifth student has none yet.
+        // Three students moved their term recently ("Moved here" / "Moved away").
+        const terms = studentTermOptions(await getSemesterBounds(client));
+        let withTerm = 0;
+        for (const [i, s] of students.entries()) {
+            if (i % 5 === 4) continue;
+            const term = terms[i % 5];
+            await client.query('UPDATE student SET "Grad_Season" = $1, "Grad_Year" = $2 WHERE "User_ID" = $3', [term.season, term.year, s.id]);
+            await client.query(
+                `INSERT INTO grad_term_history ("Student_ID", "New_Season", "New_Year", "Changed_By", "Changed_At")
+                 VALUES ($1, $2, $3, $1, now() - interval '120 days')`,
+                [s.id, term.season, term.year]
+            );
+            s.term = term;
+            withTerm++;
+        }
+        for (const [i, s] of students.filter((x) => x.term && x.term.key === terms[1].key).slice(0, 3).entries()) {
+            const from = i < 2 ? terms[0] : terms[2]; // two moved later (into terms[1]), one moved earlier
+            await client.query(
+                `INSERT INTO grad_term_history ("Student_ID", "Old_Season", "Old_Year", "New_Season", "New_Year", "Changed_By", "Changed_At")
+                 VALUES ($1, $2, $3, $4, $5, $1, now() - make_interval(days => $6))`,
+                [s.id, from.season, from.year, s.term.season, s.term.year, 3 + i * 9]
+            );
+        }
+
+        // ---- Presentation logins (one typed password, stored only as a hash) ----
+        let logins = [];
+        if (presentationPassword) {
+            const loginHash = await hashPassword(presentationPassword);
+            const adminId = await addUser("admin", "Demo", "Administrator", "admin");
+            await client.query(
+                `UPDATE users SET "Password_Hash" = $1 WHERE "User_ID" = ANY($2::int[])`,
+                [loginHash, [students[20].id, faculty[0].id, approverId, adminId]]
+            );
+            logins = [
+                ["Student", EMAIL("student21")],
+                ["Faculty", EMAIL("faculty1")],
+                ["Approver", EMAIL("approver")],
+                ["Admin", EMAIL("admin")],
+            ];
+        }
+
         await client.query("COMMIT");
         const totals = students.map((s) => s.hours).sort((a, b) => a - b);
         console.log(`Demo data added (replaced ${removed} earlier demo accounts):`);
         console.log(`  ${students.length} students (+2 waiting for approval), 4 faculty, ${opportunities} approved opportunities (+4 others)`);
-        console.log(`  ${registrations} registrations, ${attendanceRows} attendance records`);
+        console.log(`  ${registrations} registrations, ${attendanceRows} attendance records, ${announcements} announcements`);
+        console.log(`  ${withTerm} students with an expected graduation term (3 recent moves)`);
         console.log(`  student hours: min ${totals[0]}, median ${totals[Math.floor(totals.length / 2)]}, max ${totals[totals.length - 1]}`);
-        console.log("Remove it with: npm run db:demo-stats -- --remove");
+        if (logins.length) {
+            console.log("Presentation logins (the password you typed):");
+            for (const [role, address] of logins) console.log(`  ${role.padEnd(9)} ${address}`);
+        }
+        console.log(`Remove it with: npm run db:demo-stats -- ${LIVE ? "--live " : ""}--remove`);
     } catch (error) {
         await client.query("ROLLBACK").catch(() => {});
         console.error("Demo data failed (nothing was saved):", error.message);
