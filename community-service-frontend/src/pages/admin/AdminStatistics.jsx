@@ -76,7 +76,8 @@ function confidenceOf(ci, value, kind = "rate") {
 
 // The label: quiet text for High / Moderate, an amber flag for Low. The exact
 // range is in its tooltip (and in the Table views / CSV).
-function Confidence({ ci, value, kind = "rate", records, suffix = "%" }) {
+// wrap: let the Low pill break onto two lines in narrow spots (e.g. a small tile)
+function Confidence({ ci, value, kind = "rate", records, suffix = "%", wrap = false }) {
   const level = confidenceOf(ci, value, kind);
   if (!level) return null;
   const tip = `95% range ${range(ci, suffix)}${records ? ` (from ${records} records)` : ""}`;
@@ -98,7 +99,9 @@ function Confidence({ ci, value, kind = "rate", records, suffix = "%" }) {
             color: "#92400E",
             fontSize: 12,
             fontWeight: 600,
-            whiteSpace: "nowrap",
+            whiteSpace: wrap ? "normal" : "nowrap",
+            maxWidth: "100%",
+            lineHeight: 1.3,
             outline: "none",
             "&:focus-visible": { boxShadow: "0 0 0 2px #FDE68A" },
           }}
@@ -224,7 +227,7 @@ function OpportunityTable({ rows, periodKey }) {
     setSort((s) => ({ key, dir: s.key === key && s.dir === "desc" ? "asc" : "desc" }));
 
   return (
-    <Paper elevation={0} sx={card}>
+    <Paper elevation={0} sx={{ ...card, display: "flex", flexDirection: "column" }}>
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 2, flexWrap: "wrap", mb: 2 }}>
         <Box>
           <Typography variant="h6" sx={{ fontWeight: 700 }}>
@@ -251,7 +254,9 @@ function OpportunityTable({ rows, periodKey }) {
       {rows.length === 0 ? (
         <Typography sx={{ color: CHART.inkMuted, py: 3, textAlign: "center" }}>No approved opportunities in this period.</Typography>
       ) : (
-        <Box sx={{ overflowX: "auto", maxHeight: 440, overflowY: "auto" }}>
+        // Laptops: the list fills the card (at least 440px), so the card can match
+        // Student engagement's height and show more rows instead of a gap
+        <Box sx={{ overflowX: "auto", overflowY: "auto", maxHeight: { xs: 440, lg: "none" }, flex: { lg: "1 1 0" }, minHeight: { lg: 440 } }}>
           <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: 14, minWidth: 640 }}>
             <thead>
               <tr>
@@ -392,8 +397,7 @@ function EngagementCard({ engagement, periodLabelText }) {
           ["Median hours", e.medianHoursPerActiveStudent],
         ].map(([label, value]) => (
           <Box key={label} sx={{ bgcolor: "#F3F8F6", borderRadius: "12px", p: 1.5, minWidth: 0,
-            // A narrow tile wraps the confidence chip instead of letting it spill out
-            "& .MuiChip-root": { maxWidth: "100%", height: "auto", py: 0.25 }, "& .MuiChip-label": { whiteSpace: "normal" } }}>
+          }}>
             <Typography variant="caption" sx={{ color: CHART.inkSecondary }}>
               {label}
             </Typography>
@@ -402,7 +406,7 @@ function EngagementCard({ engagement, periodLabelText }) {
               {value === null ? (e.activeStudents === "<5" ? "<5" : "-") : fmt(value)}
             </Typography>
             {label === "Median hours" && e.medianHoursCI && (
-              <Confidence ci={e.medianHoursCI} value={value} kind="hours" suffix=" h" />
+              <Confidence ci={e.medianHoursCI} value={value} kind="hours" suffix=" h" wrap />
             )}
           </Box>
         ))}
@@ -728,16 +732,33 @@ export default function AdminStatistics() {
           </Box>
 
           {/* R4 table + needs attention (left) | R5 engagement (right) */}
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 2fr) minmax(0, 1fr)" }, gap: 3, alignItems: "start" }}>
+          {/* Laptops: a 2x2 grid - Opportunities | Student engagement, then
+              Needs attention | Graduating students. Each row is as tall as its
+              taller card, so the cards line up at the top AND bottom (each card
+              fills its cell). Phones: one column in the order written here. */}
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 2fr) minmax(0, 1fr)" },
+              gap: 3,
+              "& > *": { minWidth: 0, display: "flex", flexDirection: "column", "& > *": { flex: 1 } },
+            }}
+          >
             {/* The wide opportunity table scrolls sideways inside its own card */}
-            <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 3, minWidth: 0 }}>
+            <Box sx={{ gridColumn: { lg: 1 }, gridRow: { lg: 1 } }}>
               <OpportunityTable rows={data.opportunities} periodKey={data.period.key} />
+            </Box>
+            <Box sx={{ gridColumn: { lg: 1 }, gridRow: { lg: 2 } }}>
               <NeedsAttention />
             </Box>
-            <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 3, minWidth: 0 }}>
+            <Box sx={{ gridColumn: { lg: 2 }, gridRow: { lg: 1 } }}>
               <EngagementCard engagement={data.engagement} periodLabelText={data.period.label} />
-              {data.graduation && <GraduationCard graduation={data.graduation} />}
             </Box>
+            {data.graduation && (
+              <Box sx={{ gridColumn: { lg: 2 }, gridRow: { lg: 2 } }}>
+                <GraduationCard graduation={data.graduation} />
+              </Box>
+            )}
           </Box>
         </Box>
       )}
