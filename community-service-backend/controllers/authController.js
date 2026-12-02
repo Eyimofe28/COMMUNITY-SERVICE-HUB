@@ -19,6 +19,7 @@ const { effectiveRole, accountStatusNotice } = require("../utils/roles");
 const { requiresApproval, getOfficeContact, getRequiredHours, requiredHoursFor, getSemesterBounds, getAtRiskLimit } = require("../utils/settings");
 const { validateGradTerm, gradTerm, earliestTerm, semestersLeft, studentTermOptions, YEARS_AHEAD } = require("../utils/gradTerm");
 const { todayOnCampus } = require("../utils/dates");
+const { creditsFor } = require("../utils/serviceHours");
 
 // Postgres error code for a UNIQUE constraint violation (e.g. duplicate email)
 const UNIQUE_VIOLATION = "23505";
@@ -285,6 +286,8 @@ exports.gradTermOptions = async (req, res) => {
 // For students: { transferStatus, requiredHours, requirements: { standard, transfer }, graduation }
 //   graduation (G1): { term, semestersLeft, semestersLeftWithSummer, passed,
 //     earliest, latestYear, atRiskLimit } - term is null until the student sets it
+//   credits (V1): verified hours credited by the office that still count
+//     [{ id, hours, earnedOn, note, addedAt }] - shown on Service Progress
 async function studentRequirement(user) {
   if (user.info.Role !== "student") return {};
   const { rows } = await db.query(
@@ -310,6 +313,7 @@ async function studentRequirement(user) {
       latestYear: Number(todayOnCampus().slice(0, 4)) + YEARS_AHEAD,
       atRiskLimit: await getAtRiskLimit(),
     },
+    credits: await creditsFor(db, user.userId),
   };
 }
 

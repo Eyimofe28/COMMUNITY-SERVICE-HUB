@@ -9,7 +9,8 @@ const statistics = require("../controllers/statisticsController");
 const studentHours = require("../controllers/studentHoursController");
 const dataBrowser = require("../controllers/dataBrowserController");
 const gradTerm = require("../controllers/gradTermController");
-const { passwordResetLimiter } = require("../middleware/rateLimiters");
+const hourCredits = require("../controllers/hourCreditController");
+const { passwordResetLimiter, hourCreditLimiter } = require("../middleware/rateLimiters");
 
 // List admins
 router.get("/admins", auth, isAdmin, adminController.getAdmins);
@@ -75,6 +76,10 @@ router.get("/statistics", auth, isAdmin, statistics.getStatistics);
 // Student Hours: each student's completed hours (graduation clearance)
 router.get("/students/hours", auth, isAdmin, studentHours.listStudentHours);
 router.get("/students/:userId/hours", auth, isAdmin, studentHours.getStudentHours);
+
+// Verified hours earned outside the portal, credited by the office (V1)
+router.post("/students/:userId/hour-credits", auth, isAdmin, hourCreditLimiter, hourCredits.addCredit);
+router.patch("/hour-credits/:creditId/remove", auth, isAdmin, hourCreditLimiter, hourCredits.removeCredit);
 
 // Read-only data browser (whitelisted tables and columns; no editing)
 router.get("/data", auth, isAdmin, dataBrowser.listTables);

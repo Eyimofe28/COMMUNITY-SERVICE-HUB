@@ -5,8 +5,8 @@
 // Realistic participation so every page has something to show: ~45 students
 // (some transfer), 3 faculty and an approver, opportunities across Fall 2025 -
 // Spring 2027 with registrations, attendance and hours, announcements,
-// expected graduation terms (with a few recent moves) and items that need an
-// admin's attention.
+// expected graduation terms (with a few recent moves), verified hours credited
+// by the office (one of them removed) and items that need an admin's attention.
 //
 //   npm run db:demo-stats                      dev: add (replaces earlier demo data)
 //   npm run db:demo-stats -- --logins          dev: also set presentation logins
@@ -20,7 +20,7 @@
 //   demo.stats.student21@mvsu.edu   a student part-way through their hours
 //   demo.stats.faculty1@mvsu.edu    faculty (Renee Whitfield)
 //   demo.stats.approver@mvsu.edu    approver (Harold Benning)
-//   demo.stats.admin@mvsu.edu       an admin account created for the demo
+//   demo.stats.admin@mvsu.edu       the demo admin (it also "added" the credits)
 // The password is never stored or printed - only its bcrypt hash is saved.
 //
 // --live safety: needs an interactive terminal, shows which database host it
@@ -42,6 +42,7 @@ const { hashPassword, generatePassword, validatePassword } = require("../utils/p
 const { getSemesterBounds } = require("../utils/settings");
 const { studentTermOptions } = require("../utils/gradTerm");
 const { todayOnCampus, addDays } = require("../utils/dates");
+const { recalculateServiceHours } = require("../utils/serviceHours");
 
 const EMAIL = (name) => `demo.stats.${name}@mvsu.edu`;
 const PATTERN = "demo.stats.%@mvsu.edu";
@@ -183,7 +184,7 @@ async function main() {
         if (REMOVE) {
             await client.query("COMMIT");
             console.log(`Removed ${removed} demo accounts (and their opportunities, registrations, attendance,`);
-            console.log("announcements and graduation history).");
+            console.log("announcements, graduation history and credited hours).");
             return;
         }
 
@@ -348,11 +349,32 @@ async function main() {
             );
         }
 
+        // ---- Verified hours credited by the office (Student Hours, Service Progress) ----
+        // The demo admin "added" them (it can only log in with presentation logins).
+        // One was removed again, so the record shows a removal with its reason.
+        const adminId = await addUser("admin", "Demo", "Administrator", "admin");
+        const credits = [
+            [students[20], 6, -200, "Paper log from the Spring food drive, checked by the Community Service office"],
+            [students[3], 10, -260, "Volunteer hours at Greenwood Library before the portal, signed log verified"],
+            [students[8], 4.5, -150, "Campus cleanup sign-in sheet, verified by the office"],
+            [students[12], 8, -180, "Paper log entered twice", "Duplicate of an opportunity already recorded in the portal"],
+        ];
+        for (const [student, hours, daysAgo, note, removedBecause] of credits) {
+            await client.query(
+                `INSERT INTO hour_credit ("Student_ID", "Hours", "Earned_On", "Note", "Added_By", "Added_At",
+                                          "Removed_By", "Removed_At", "Removal_Reason")
+                 VALUES ($1, $2, $3, $4, $5, now() - interval '20 days',
+                         $6, CASE WHEN $7::text IS NULL THEN NULL ELSE now() - interval '5 days' END, $7)`,
+                [student.id, hours, addDays(today, daysAgo), note, adminId, removedBecause ? adminId : null, removedBecause || null]
+            );
+            if (!removedBecause) student.hours += hours;
+        }
+        await recalculateServiceHours(client, students.map((x) => x.id));
+
         // ---- Presentation logins (one typed password, stored only as a hash) ----
         let logins = [];
         if (presentationPassword) {
             const loginHash = await hashPassword(presentationPassword);
-            const adminId = await addUser("admin", "Demo", "Administrator", "admin");
             await client.query(
                 `UPDATE users SET "Password_Hash" = $1 WHERE "User_ID" = ANY($2::int[])`,
                 [loginHash, [students[20].id, faculty[0].id, approverId, adminId]]
@@ -371,6 +393,7 @@ async function main() {
         console.log(`  ${students.length} students (+2 waiting for approval), 4 faculty, ${opportunities} approved opportunities (+4 others)`);
         console.log(`  ${registrations} registrations, ${attendanceRows} attendance records, ${announcements} announcements`);
         console.log(`  ${withTerm} students with an expected graduation term (3 recent moves)`);
+        console.log(`  ${credits.length} credited-hours entries (1 removed), added by the demo admin`);
         console.log(`  student hours: min ${totals[0]}, median ${totals[Math.floor(totals.length / 2)]}, max ${totals[totals.length - 1]}`);
         if (logins.length) {
             console.log("Presentation logins (the password you typed):");

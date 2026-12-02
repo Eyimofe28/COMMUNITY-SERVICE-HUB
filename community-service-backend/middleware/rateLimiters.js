@@ -80,3 +80,5 @@ exports.announcementLimiter = writeLimiter(30, 60, "announcements in an hour");
 exports.registrationLimiter = writeLimiter(60, 60, "registration changes in an hour");
 exports.passwordChangeLimiter = writeLimiter(10, 15, "password change attempts");
 exports.passwordResetLimiter = writeLimiter(20, 60, "password resets in an hour");
+// Generous: when the office starts using the portal it may enter many students' past hours
+exports.hourCreditLimiter = writeLimiter(200, 60, "credited-hours changes in an hour");

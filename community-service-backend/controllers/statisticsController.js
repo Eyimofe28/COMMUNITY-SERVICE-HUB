@@ -10,7 +10,10 @@
 //   R4 table       per opportunity: registrations, recorded, attended, rate, hours
 //   R5 engagement  group figures only; any student group smaller than
 //                  SMALL_GROUP (5) is reported as "<5" and its average/median
-//                  are withheld, so no single student can be singled out
+//                  are withheld, so no single student can be singled out.
+//                  Verified hours credited by the office (V1) count here, by
+//                  the date they were earned; everything about opportunities
+//                  (totals, rates, the table, by type, the trend) leaves them out
 //
 // Confidence (95%, utils/confidence.js) - only on figures read as a tendency;
 // totals are exact counts and get none:
@@ -50,11 +53,12 @@ const round1 = (x) => Math.round(x * 10) / 10;
 // A 0..1 interval as percentages with one decimal, or null
 const pct = (ci) => (ci ? { low: round1(ci.low * 100), high: round1(ci.high * 100) } : null);
 
-// SQL condition + params for "opportunity dated inside the period"
-function periodFilter(period, alias, firstParam) {
+// SQL condition + params for "opportunity dated inside the period" (or another
+// date column, e.g. a credit's "Earned_On")
+function periodFilter(period, alias, firstParam, column = "Date") {
     if (!period || period.key === "all") return { sql: "TRUE", params: [] };
     return {
-        sql: `${alias}."Date" BETWEEN $${firstParam}::date AND $${firstParam + 1}::date`,
+        sql: `${alias}."${column}" BETWEEN $${firstParam}::date AND $${firstParam + 1}::date`,
         params: [period.start, period.end],
     };
 }
@@ -188,14 +192,23 @@ async function trendFor(period) {
 async function engagementFor(period) {
     const req = await getRequiredHours();
 
-    // Hours each student earned in the period (only students with >= 1 attended)
+    // Hours each student earned in the period: attended opportunities plus
+    // office credits earned in it (only students with at least one of either).
+    // Both filters use the same $1/$2, so one params list serves both.
     const f = periodFilter(period, "o", 1);
+    const fc = periodFilter(period, "c", 1, "Earned_On");
     const { rows: active } = await db.query(
-        `SELECT SUM(a."Hours_Earned") AS hours
-         FROM attendance a
-         JOIN opportunity o ON o."Opportunity_ID" = a."Opportunity_ID"
-         WHERE a."Attended" AND o."Approval_Status" = 'Approved' AND ${f.sql}
-         GROUP BY a."Student_ID"`,
+        `SELECT SUM(hours) AS hours FROM (
+             SELECT a."Student_ID" AS student, a."Hours_Earned" AS hours
+             FROM attendance a
+             JOIN opportunity o ON o."Opportunity_ID" = a."Opportunity_ID"
+             WHERE a."Attended" AND o."Approval_Status" = 'Approved' AND ${f.sql}
+             UNION ALL
+             SELECT c."Student_ID", c."Hours"
+             FROM hour_credit c
+             WHERE c."Removed_At" IS NULL AND ${fc.sql}
+         ) earned
+         GROUP BY student`,
         f.params
     );
     const hours = active.map((r) => num(r.hours)).sort((a, b) => a - b);
@@ -234,7 +247,7 @@ async function engagementFor(period) {
     return {
         smallGroupThreshold: SMALL_GROUP,
         studentAccounts: protect(students.length),
-        activeStudents: protect(n), // >= 1 attended opportunity in the period
+        activeStudents: protect(n), // >= 1 attended opportunity or office credit in the period
         // Withheld for groups under 5: one student's average IS their hours
         meanHoursPerActiveStudent: small ? null : mean,
         medianHoursPerActiveStudent: small ? null : median,
