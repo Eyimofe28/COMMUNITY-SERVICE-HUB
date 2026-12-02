@@ -144,8 +144,10 @@ export default function AdminSettings() {
       {/* Semester months for the Dashboard (migration 011), full width */}
       <SemesterDatesCard />
 
-      {/* Row 2: current admins + handoff steps | add an admin */}
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" }, gap: 3, mb: 3, alignItems: "start" }}>
+      {/* Row 2: current admins + handoff steps | add an admin. Both columns are
+          as tall as the taller one and the last card in each fills the rest,
+          so tops and bottoms line up however many admins there are. */}
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" }, gap: 3, mb: 3, alignItems: "stretch" }}>
         <Stack spacing={3}>
           <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", boxShadow: "0 1px 2px rgba(11,61,46,0.06)" }}>
             <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
@@ -159,7 +161,8 @@ export default function AdminSettings() {
                 <CircularProgress size={28} />
               </Box>
             ) : (
-              <Stack divider={<Divider />} spacing={1.5}>
+              // About four admins fit; more scroll inside the card
+              <Stack divider={<Divider />} spacing={1.5} sx={{ maxHeight: 300, overflowY: "auto", pr: admins.length > 4 ? 1 : 0 }}>
                 {admins.map((admin) => {
                   const isMe = admin.User_ID === currentUserId;
                   return (
@@ -199,7 +202,7 @@ export default function AdminSettings() {
             )}
           </Paper>
 
-          <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", bgcolor: "#F0F9F5" }}>
+          <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", bgcolor: "#F0F9F5", flex: 1 }}>
             <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
               Handing off admin access
             </Typography>
@@ -212,7 +215,7 @@ export default function AdminSettings() {
         </Stack>
 
         <Stack spacing={3}>
-          <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", boxShadow: "0 1px 2px rgba(11,61,46,0.06)" }}>
+          <Paper elevation={0} sx={{ p: 3, borderRadius: "20px", boxShadow: "0 1px 2px rgba(11,61,46,0.06)", flex: 1 }}>
             <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
               Add an Admin
             </Typography>
