@@ -73,6 +73,17 @@ const student = (req) => [
     ),
   },
   {
+    q: "I did service before using the portal. Can those hours count?",
+    a: (
+      <P>
+        Yes, if the Community Service office can verify them. Bring your proof (for example a signed paper log)
+        to the office. Once they have checked it, they add the hours to your record. They appear on Service
+        Progress as "Credited hours" with the office's note and count toward your requirement like any other
+        hours.
+      </P>
+    ),
+  },
+  {
     q: "How do I plan the hours I have left?",
     a: (
       <P>

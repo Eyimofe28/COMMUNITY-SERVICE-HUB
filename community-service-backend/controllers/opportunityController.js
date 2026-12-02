@@ -18,6 +18,7 @@ const {
 } = require("../utils/dates");
 const { validateOpportunityDetails, normalizeCapacity } = require("../utils/validation");
 const { getMaxCapacity } = require("../utils/settings");
+const { recalculateServiceHours } = require("../utils/serviceHours");
 
 // -----------------------------------------------------------------------------
 // POST /api/opportunity/create  -  faculty creates an opportunity
@@ -889,16 +890,9 @@ exports.submitAttendance = async (req, res) => {
         );
 
         // Recalculate each affected student's total from ALL their attendance
-        // records - never "+= hours" - so re-submitting cannot double-count.
-        await client.query(
-            `UPDATE student s
-             SET "Service_Hours_Total" = COALESCE((
-                 SELECT SUM(a."Hours_Earned") FROM attendance a
-                 WHERE a."Student_ID" = s."User_ID" AND a."Attended"
-             ), 0)
-             WHERE s."User_ID" = ANY($1::int[])`,
-            [entries.map((e) => e.studentId)]
-        );
+        // records and office credits - never "+= hours" - so re-submitting
+        // cannot double-count (utils/serviceHours.js).
+        await recalculateServiceHours(client, entries.map((e) => e.studentId));
 
         await client.query("COMMIT");
 

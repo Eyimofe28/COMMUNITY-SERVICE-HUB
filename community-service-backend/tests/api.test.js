@@ -1094,6 +1094,94 @@ describe("Student hours and data browser", () => {
     });
 });
 // =============================================================================
+// Verified hours credited by the office (V1)
+// =============================================================================
+describe("Verified hours credits", () => {
+    const today = todayOnCampus();
+    const add = (body, token = u.admin.token, student = u.student2.userId) =>
+        api("POST", `/admin/students/${student}/hour-credits`, { token, body });
+    const valid = { hours: 12.5, earnedOn: addDays(today, -30), note: "Paper log, verified by the office" };
+    let creditId;
+    let before;
+
+    test("bad input and non-admins are refused", async () => {
+        for (const body of [
+            { ...valid, hours: 0 },
+            { ...valid, hours: 0.3 },
+            { ...valid, hours: 101 },
+            { ...valid, hours: "lots" },
+            { ...valid, earnedOn: addDays(today, 1) },
+            { ...valid, earnedOn: "2026-02-30" },
+            { ...valid, earnedOn: addDays(today, -365 * 11) },
+            { ...valid, note: "ok" },
+            { ...valid, note: "x".repeat(501) },
+        ]) {
+            const res = await add(body);
+            assert.equal(res.status, 400, `${JSON.stringify(body)} -> ${JSON.stringify(res.body)}`);
+        }
+        assert.equal((await add(valid, u.admin.token, 999999)).status, 404);
+        for (const token of [u.student2.token, u.faculty1.token, u.approver1.token]) {
+            assert.equal((await add(valid, token)).status, 403);
+        }
+    });
+
+    test("an admin credit adds to the student's total and shows in their record", async () => {
+        before = await hoursTotal(u.student2.userId);
+        const res = await add(valid);
+        assert.equal(res.status, 201, JSON.stringify(res.body));
+        creditId = res.body.creditId;
+        assert.equal(await hoursTotal(u.student2.userId), before + 12.5);
+
+        const record = await api("GET", `/admin/students/${u.student2.userId}/hours`, { token: u.admin.token });
+        const credit = record.body.credits.find((c) => c.id === creditId);
+        assert.equal(credit.hours, 12.5);
+        assert.equal(credit.earnedOn, valid.earnedOn);
+        assert.equal(credit.addedBy, "Test Admin");
+        assert.equal(credit.removed, false);
+        assert.equal(record.body.recordedTotal, record.body.student.hours, "record still adds up");
+
+        const list = await api("GET", "/admin/students/hours", { token: u.admin.token });
+        assert.equal(list.body.students.find((s) => s.userId === u.student2.userId).creditedHours, 12.5);
+    });
+
+    test("the student sees the credit and its note, but not who added it", async () => {
+        const me = await api("GET", "/auth/me", { token: u.student2.token });
+        const credit = me.body.credits.find((c) => c.id === creditId);
+        assert.equal(credit.note, valid.note);
+        assert.equal(credit.addedBy, undefined);
+    });
+
+    test("recalculating the total (as saving attendance does) keeps the credit", async () => {
+        const { recalculateServiceHours } = require("../utils/serviceHours");
+        await recalculateServiceHours(db, [u.student2.userId]);
+        assert.equal(await hoursTotal(u.student2.userId), before + 12.5);
+    });
+
+    test("removing needs a reason, keeps the history and takes the hours off", async () => {
+        const remove = (body) => api("PATCH", `/admin/hour-credits/${creditId}/remove`, { token: u.admin.token, body });
+        assert.equal((await remove({ reason: "" })).status, 400);
+        const res = await remove({ reason: "Entered for the wrong student" });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.equal(await hoursTotal(u.student2.userId), before);
+        assert.equal((await remove({ reason: "Entered for the wrong student" })).status, 409);
+        assert.equal((await api("PATCH", "/admin/hour-credits/999999/remove", { token: u.admin.token, body: { reason: "Not there" } })).status, 404);
+
+        const record = await api("GET", `/admin/students/${u.student2.userId}/hours`, { token: u.admin.token });
+        const credit = record.body.credits.find((c) => c.id === creditId);
+        assert.equal(credit.removed, true);
+        assert.equal(credit.removalReason, "Entered for the wrong student");
+        assert.equal(credit.removedBy, "Test Admin");
+        const me = await api("GET", "/auth/me", { token: u.student2.token });
+        assert.ok(!me.body.credits.some((c) => c.id === creditId), "removed credits are not shown to the student");
+    });
+
+    test("the data browser lists credits", async () => {
+        const res = await api("GET", "/admin/data/hour_credit?search=wrong%20student", { token: u.admin.token });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.ok(res.body.rows.length >= 1);
+    });
+});
+// =============================================================================
 // Expected graduation term (G1)
 // =============================================================================
 describe("Graduation term", () => {

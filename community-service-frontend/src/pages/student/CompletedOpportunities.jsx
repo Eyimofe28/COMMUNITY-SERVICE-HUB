@@ -1,4 +1,8 @@
 // src/pages/CompletedOpportunities.jsx
+// Service Progress: hours completed against the student's requirement, the
+// history (completed / missed) and the hours planner. Verified hours credited
+// by the Community Service office (V1, from /auth/me) count toward the total
+// and are listed first in the Completed tab with the office's note.
 import { useCallback, useEffect, useState } from "react";
 import api, { getErrorMessage } from "../../api/axios";
 
@@ -21,6 +25,7 @@ import LoadError from "../../components/LoadError";
 import HoursPlanner, { PLAN_GOLD } from "../../components/HoursPlanner";
 import { REQUIRED_HOURS, sumHours } from "../../utils/serviceProgress";
 import { matchesSearch, OPPORTUNITY_SEARCH_FIELDS } from "../../utils/search";
+import VerifiedRoundedIcon from "@mui/icons-material/VerifiedRounded";
 import OpportunityTypeIcon from "../../components/OpportunityTypeIcon";
 import { typeLabel } from "../../utils/opportunityTypes";
 
@@ -37,6 +42,8 @@ export default function CompletedOpportunities() {
   const [transferStatus, setTransferStatus] = useState("none");
   // Expected graduation and semesters left, for the planner (G2)
   const [graduation, setGraduation] = useState(null);
+  // Verified hours credited by the office (V1): [{ id, hours, earnedOn, note }]
+  const [credits, setCredits] = useState([]);
   // 0 = Completed tab, 1 = Missed tab, 2 = Plan your hours (golden tab)
   const [tab, setTab] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -59,6 +66,7 @@ export default function CompletedOpportunities() {
         setRequiredHours(Number(me.data.requiredHours) || REQUIRED_HOURS);
         setTransferStatus(me.data.transferStatus || "none");
         setGraduation(me.data.graduation || null);
+        setCredits(me.data.credits || []);
 
         // History: attended ones count toward hours, missed ones (Attended = false)
         // are listed separately. Not-yet-recorded ones stay on the Registered page.
@@ -84,7 +92,7 @@ export default function CompletedOpportunities() {
     fetchCompleted();
   }, [token, fetchCompleted]);
 
-  const totalHours = sumHours(completed.map((opp) => opp.Hours_Earned));
+  const totalHours = sumHours([...completed.map((opp) => opp.Hours_Earned), ...credits.map((c) => c.hours)]);
 
   const progressPercent = Math.min(
     Math.round((totalHours / requiredHours) * 100),
@@ -94,6 +102,7 @@ export default function CompletedOpportunities() {
   // History entries matching the search box (all of them when it is empty)
   const matches = (opp) => matchesSearch(opp, search, OPPORTUNITY_SEARCH_FIELDS);
   const visibleCompleted = completed.filter(matches);
+  const visibleCredits = credits.filter((c) => !search.trim() || `credited hours office ${c.note}`.toLowerCase().includes(search.trim().toLowerCase()));
   const visibleMissed = missed.filter(matches);
   const noMatches = (
     <Typography sx={{ color: "#6B7280", textAlign: "center", mt: 5 }}>
@@ -207,7 +216,7 @@ export default function CompletedOpportunities() {
           // The underline turns golden on the planner tab
           slotProps={{ indicator: { sx: tab === 2 ? { bgcolor: PLAN_GOLD } : {} } }}
         >
-          <Tab label={`Completed (${completed.length})`} sx={{ fontWeight: 600, color: "green" }} />
+          <Tab label={`Completed (${completed.length + credits.length})`} sx={{ fontWeight: 600, color: "green" }} />
           <Tab label={`Missed (${missed.length})`} sx={{ fontWeight: 600, color: "red" }} />
           <Tab label="Plan your hours" sx={{ fontWeight: 600, color: PLAN_GOLD, "&.Mui-selected": { color: PLAN_GOLD } }} />
         </Tabs>
@@ -223,14 +232,43 @@ export default function CompletedOpportunities() {
           <HoursPlanner completed={totalHours} upcoming={upcomingHours} required={requiredHours} graduation={graduation} />
         ) : tab === 0 ? (
           /* ---------------- COMPLETED TAB ---------------- */
-          completed.length === 0 ? (
+          completed.length + credits.length === 0 ? (
             <Typography sx={{ color: "#6B7280", textAlign: "center", mt: 5 }}>
               You haven’t completed any service opportunities yet.
             </Typography>
-          ) : visibleCompleted.length === 0 ? (
+          ) : visibleCompleted.length + visibleCredits.length === 0 ? (
             noMatches
           ) : (
-            visibleCompleted.map((opp) => {
+            <>
+            {/* Verified hours credited by the office (earned outside the portal) */}
+            {visibleCredits.map((c) => (
+              <Paper
+                key={`credit-${c.id}`}
+                elevation={0}
+                sx={{ borderRadius: "22px", p: { xs: 2, sm: 2.5 }, mb: 2, bgcolor: "#F0F9FF", border: "1px solid #BAE6FD" }}
+              >
+                <Box sx={CARD_ROW}>
+                  <Box sx={CARD_TITLE}>
+                    <Box sx={{ width: 48, height: 48, borderRadius: "18px", bgcolor: "#E0F2FE", display: "flex", justifyContent: "center", alignItems: "center", flexShrink: 0 }}>
+                      <VerifiedRoundedIcon sx={{ color: "#0369A1" }} />
+                    </Box>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography sx={{ fontWeight: 700, color: "#0C4A6E" }}>Credited hours</Typography>
+                      <Typography variant="body2" sx={{ color: "#075985" }}>
+                        Credited by the Community Service office
+                      </Typography>
+                    </Box>
+                  </Box>
+                  <Box sx={CARD_META}>
+                    <Typography sx={{ fontWeight: 600, color: "#0C4A6E" }}>{formatHours(c.hours)} credited</Typography>
+                    <Typography variant="body2" sx={{ color: "#075985" }}>Earned {formatDate(c.earnedOn)}</Typography>
+                  </Box>
+                </Box>
+                <Divider sx={{ my: 2 }} />
+                <Typography variant="body2" sx={{ color: "#0C4A6E", overflowWrap: "anywhere" }}>{c.note}</Typography>
+              </Paper>
+            ))}
+            {visibleCompleted.map((opp) => {
               const id = opp.Opportunity_ID;
               const date = formatDate(opp.Date);
               const timeRange = formatTimeRange(opp.Start_Time, opp.End_Time);
@@ -299,7 +337,8 @@ export default function CompletedOpportunities() {
                   </Typography>
                 </Paper>
               );
-            })
+            })}
+            </>
           )
         ) : (
           /* ---------------- MISSED TAB (marked absent - 0 hours) ---------------- */

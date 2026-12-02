@@ -369,7 +369,7 @@ function EngagementCard({ engagement, periodLabelText }) {
   return (
     <ChartCard
       title="Student engagement"
-      subtitle={`Groups under ${e.smallGroupThreshold} students show as "<5"`}
+      subtitle={`Includes hours credited by the office · groups under ${e.smallGroupThreshold} students show as "<5"`}
       table={
         <DataTable
           columns={[

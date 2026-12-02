@@ -10,7 +10,9 @@
 //
 // Hours come from student."Service_Hours_Total" - the same total the student
 // sees on Service Progress - and the requirement from requiredHoursFor()
-// (standard, or transfer once an admin confirmed it).
+// (standard, or transfer once an admin confirmed it). The total includes
+// verified hours credited by the office (V1): the list gives each student's
+// creditedHours, the record every credit (removed ones too).
 //
 // Graduation term (G1): each student also carries their expected graduation
 // term, the Spring/Fall semesters left, the hours still needed per semester,
@@ -24,6 +26,7 @@ const db = require("../config/db");
 const { getRequiredHours, requiredHoursFor, getSemesterBounds, getAtRiskLimit } = require("../utils/settings");
 const { gradTerm, riskOf, RECENT_MOVE_DAYS } = require("../utils/gradTerm");
 const { todayOnCampus } = require("../utils/dates");
+const { creditsFor, activeCreditHours } = require("../utils/serviceHours");
 
 const num = (v) => (v === null || v === undefined ? 0 : Number(v));
 
@@ -67,6 +70,8 @@ exports.listStudentHours = async (req, res) => {
                     u."Email" AS email, u."Account_Status" AS "accountStatus",
                     s."Transfer_Status" AS "transferStatus", s."Service_Hours_Total" AS hours,
                     s."Grad_Season" AS "gradSeason", s."Grad_Year" AS "gradYear",
+                    COALESCE((SELECT SUM(c."Hours") FROM hour_credit c
+                              WHERE c."Student_ID" = s."User_ID" AND c."Removed_At" IS NULL), 0) AS "creditedHours",
                     COUNT(a.*) FILTER (WHERE a."Attended")::int AS attended,
                     COUNT(a.*) FILTER (WHERE NOT a."Attended")::int AS missed,
                     to_char(MAX(o."Date") FILTER (WHERE a."Attended"), 'YYYY-MM-DD') AS "lastServed"
@@ -87,6 +92,7 @@ exports.listStudentHours = async (req, res) => {
             return {
                 ...r,
                 hours,
+                creditedHours: num(r.creditedHours),
                 requiredHours,
                 percent: Math.round((hours / requiredHours) * 1000) / 10, // may pass 100%
                 status: statusOf(hours, requiredHours),
@@ -164,9 +170,13 @@ exports.getStudentHours = async (req, res) => {
              WHERE h."Student_ID" = $1 ORDER BY h."Changed_At" DESC, h."History_ID" DESC`,
             [userId]
         );
-        // The stored total is recalculated from attendance on every save; this
-        // sum lets the page show the two agree.
-        const recordedTotal = rowsOut.reduce((sum, r) => sum + r.hoursEarned, 0);
+        // Verified hours credited by the office, removed ones included (V1)
+        const credits = await creditsFor(db, userId, { forAdmin: true });
+        const creditedTotal = activeCreditHours(credits);
+
+        // The stored total is recalculated from attendance and credits on every
+        // save; this sum lets the page show the two agree.
+        const recordedTotal = rowsOut.reduce((sum, r) => sum + r.hoursEarned, 0) + creditedTotal;
 
         return res.status(200).json({
             student: {
@@ -185,7 +195,9 @@ exports.getStudentHours = async (req, res) => {
                 changedBy: h.changedBy,
                 changedByRole: h.changedByRole,
             })),
-            recordedTotal: Math.round(recordedTotal * 10) / 10,
+            recordedTotal: Math.round(recordedTotal * 100) / 100,
+            creditedTotal,
+            credits,
             records: rowsOut,
         });
     } catch (error) {

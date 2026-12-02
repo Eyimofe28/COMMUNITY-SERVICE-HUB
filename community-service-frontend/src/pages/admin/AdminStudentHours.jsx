@@ -16,9 +16,15 @@
 // the generated date and these columns. In a student's record admins can
 // correct the term (past terms allowed) and see every change.
 //
+// Credited hours (V1): in a student's record admins can credit hours earned
+// outside the portal (with a note and a confirmation) or remove a credit with
+// a reason (components/admin/CreditedHoursSection.jsx). Credits are part of the
+// hours total; the list marks students who have some.
+//
 // Individual records are for admins only; the Dashboard stays grouped.
 // API: GET /api/admin/students/hours, GET /api/admin/students/:id/hours,
-//      PUT /api/admin/students/:id/grad-term
+//      PUT /api/admin/students/:id/grad-term,
+//      POST /api/admin/students/:id/hour-credits, PATCH /api/admin/hour-credits/:id/remove
 // =============================================================================
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -51,6 +57,7 @@ import AdminLayout from "../../components/admin/AdminLayout";
 import LoadError from "../../components/LoadError";
 import SearchField from "../../components/SearchField";
 import GradTermSelect from "../../components/GradTermSelect";
+import CreditedHoursSection from "../../components/admin/CreditedHoursSection";
 import { useFeedback } from "../../components/Feedback";
 import { CHART, fmt } from "../../components/charts/ChartCard";
 import { typeLabel } from "../../utils/opportunityTypes";
@@ -230,6 +237,15 @@ function StudentRecord({ userId, onClose, onChanged }) {
       ["Date", "Opportunity", "Type", "Person in charge", "Outcome", "Hours earned"],
       [
         ...data.records.map((r) => [r.date, r.title, typeLabel(r.type), r.personInCharge, OUTCOME[r.outcome].label, r.hoursEarned]),
+        // Verified hours credited by the office (removed ones show 0 and why)
+        ...(data.credits || []).map((c) => [
+          c.earnedOn,
+          `Credited hours: ${c.note}`,
+          "Credited by the office",
+          c.addedBy || "",
+          c.removed ? `Removed: ${c.removalReason}` : "Credited",
+          c.removed ? 0 : c.hours,
+        ]),
         [],
         ["Total hours", "", "", "", "", s.hours],
         ["Requirement", "", "", "", "", s.requiredHours],
@@ -273,13 +289,22 @@ function StudentRecord({ userId, onClose, onChanged }) {
             </Box>
             <Meter percent={s.percent} />
             <Typography variant="caption" sx={{ color: CHART.inkMuted, display: "block", mt: 1 }}>
-              {fmt(s.percent)}% of the requirement · recorded hours below add up to {fmt(data.recordedTotal)}
+              {fmt(s.percent)}% of the requirement · {data.creditedTotal > 0 ? "opportunity and credited hours" : "recorded hours"} below add up to {fmt(data.recordedTotal)}
               {data.recordedTotal === s.hours ? " (matches the total)" : " (does not match - re-save attendance)"}
             </Typography>
           </Paper>
 
           <GraduationSection
             key={s.gradTerm?.key || "none"}
+            data={data}
+            userId={userId}
+            onSaved={() => {
+              load();
+              onChanged();
+            }}
+          />
+
+          <CreditedHoursSection
             data={data}
             userId={userId}
             onSaved={() => {
@@ -412,10 +437,10 @@ export default function AdminStudentHours() {
   const exportReport = () =>
     downloadCsv(
       `graduation-clearance-${selectedTerm ? selectedTerm.key + "-" : ""}${todayOnCampus()}.csv`,
-      ["Last name", "First name", "Email", "Type", "Expected graduation", "Requirement (hours)", "Completed hours", "Progress (%)", "Status",
+      ["Last name", "First name", "Email", "Type", "Expected graduation", "Requirement (hours)", "Completed hours", "Of which credited by the office", "Progress (%)", "Status",
         "Semesters left", "Hours needed per semester", "At risk", "Term passed", "Moved here from", "Attended", "Missed", "Last served", "Account"],
       visible.map((s) => [
-        s.lastName, s.firstName, s.email, TRANSFER[s.transferStatus], s.gradTerm?.label || "Not set", s.requiredHours, s.hours, s.percent,
+        s.lastName, s.firstName, s.email, TRANSFER[s.transferStatus], s.gradTerm?.label || "Not set", s.requiredHours, s.hours, s.creditedHours, s.percent,
         STATUS[s.status].label, s.semestersLeft ?? "", s.perSemester ?? "", s.atRisk ? "Yes" : "", s.termPassed ? "Yes" : "",
         s.movedIn ? `${s.movedIn.from.label} (${day(s.movedIn.changedAt)})` : "", s.attended, s.missed, s.lastServed || "", s.accountStatus,
       ]),
@@ -535,6 +560,11 @@ export default function AdminStudentHours() {
                       </Box>
                       <Box component="td" sx={{ ...cell, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                         <strong>{fmt(s.hours)}</strong> <Box component="span" sx={{ color: CHART.inkMuted }}>/ {fmt(s.requiredHours)}</Box>
+                        {s.creditedHours > 0 && (
+                          <Typography variant="caption" sx={{ display: "block", color: CHART.inkMuted }}>
+                            incl. {fmt(s.creditedHours)} credited
+                          </Typography>
+                        )}
                       </Box>
                       <Box component="td" sx={{ ...cell, minWidth: 150 }}>
                         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
